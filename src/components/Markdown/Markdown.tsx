@@ -303,7 +303,7 @@ function renderInline(text: string): ReactNode[] {
   }
 
   if (lastIndex < text.length) {
-    nodes.push(<Fragment key={key++}>{text.slice(lastIndex)}</Fragment>)
+    nodes.push(<Fragment key={key}>{text.slice(lastIndex)}</Fragment>)
   }
   return nodes
 }

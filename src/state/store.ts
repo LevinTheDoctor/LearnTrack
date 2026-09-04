@@ -83,7 +83,7 @@ export const selectTopicsByPhase = (s: ProgressState): Map<number, Topic[]> => {
 
 /** Sperrstatus je Knoten (dependsOn nicht erfüllt = gesperrt). */
 export const selectLockedTopics = (s: ProgressState): Map<number, boolean> =>
-  computeLockedTopics(s.topics, s.checklist)
+  computeLockedTopics(s.topics)
 
 /** Zuletzt ausgewählter Knoten oder null. */
 export const selectSelectedTopic = (s: ProgressState): Topic | null =>

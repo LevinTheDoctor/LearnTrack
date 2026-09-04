@@ -9,8 +9,13 @@
     "preview": "node --no-experimental-strip-types node_modules/vite/bin/vite.js preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "tauri:build:mac": "tauri build --target universal-apple-darwin",
+    "icons": "tauri icon ./assets/icon.png",
+    "audit:all": "npm audit && cd src-tauri && cargo audit"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "3.53.0-build1",
@@ -38,6 +43,7 @@
     "globals": "^17.11.0",
     "jsdom": "^30.0.1",
     "typescript": "^5.9.2",
+    "typescript-eslint": "^8.69.0",
     "vite": "^8.2.2",
     "vitest": "^5.0.0"
   }

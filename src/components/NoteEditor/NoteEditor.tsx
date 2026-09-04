@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import styles from './NoteEditor.module.css'
 
 interface NoteEditorProps {
-  /** Fremdschluessel: zu welchem Thema gehoert die Notiz. */
+  /** Fremdschluessel: zu welchem Thema gehört die Notiz. */
   topicId: number
   /** Aktuell gespeicherter Notiztext. */
   initialNote: string
@@ -11,7 +11,7 @@ interface NoteEditorProps {
 }
 
 /**
- * Notiz-Editor pro Thema. Speichert verzoegert (Debounce 400 ms) nach
+ * Notiz-Editor pro Thema. Speichert verzögert (Debounce 400 ms) nach
  * der letzten Eingabe sowie sofort bei Blur/Unmount. Zeigt kurz
  * „Gespeichert" an.
  */
@@ -19,12 +19,16 @@ export function NoteEditor({ topicId, initialNote, onSave }: NoteEditorProps) {
   const [value, setValue] = useState(initialNote)
   const [savedVisible, setSavedVisible] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  /* Bei Topic-Wechsel den Editor-Inhalt synchronisieren. */
-  useEffect(() => {
+  /* initialNote fließt als resetKey in den State-Initializer — bei Topic-
+     Wechsel remountet die Komponente (key={topicId} von oben) und der
+     State startet frisch. Kein setState im Effect nötig (vermeidet
+     kaskadierende Renders). */
+  const [prevInitial, setPrevInitial] = useState(initialNote)
+  if (initialNote !== prevInitial) {
+    setPrevInitial(initialNote)
     setValue(initialNote)
     setSavedVisible(false)
-  }, [topicId, initialNote])
+  }
 
   /* Debounced speichern + Unmount-Flush. */
   useEffect(() => {

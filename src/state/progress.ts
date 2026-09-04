@@ -40,7 +40,6 @@ export function aggregateProgress(items: ChecklistItem[], topicIds: ReadonlySet<
  */
 export function computeLockedTopics(
   topics: Topic[],
-  _checklist: ChecklistItem[],
 ): Map<number, boolean> {
   const doneTopics = new Set(topics.filter((t) => t.isDone).map((t) => t.id))
 

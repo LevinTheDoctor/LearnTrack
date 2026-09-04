@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Topic } from '../../types/domain'
 import { useProgressStore, selectLockedTopics } from '../../state/store'
-import { NODE_BY_ID, ROADMAP_PHASES } from '../../data/roadmap'
+import { ROADMAP_PHASES } from '../../data/roadmap'
 import { topicProgress } from '../../state/progress'
 import { TopicItem } from '../TopicItem/TopicItem'
 import styles from './PhaseList.module.css'
@@ -129,9 +129,4 @@ export function PhaseList({
       })}
     </div>
   )
-}
-
-/** Node-Info für Tooltips (Ziel eines Knotens). */
-export function nodeGoal(topicId: number): string | undefined {
-  return NODE_BY_ID.get(topicId)?.goal
 }

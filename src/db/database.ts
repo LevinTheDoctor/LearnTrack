@@ -1,17 +1,18 @@
 /* ==========================================================================
    LearnTrack — Comlink-Client (Main-Thread-Seite)
    Lazy Singleton: erzeugt den Web Worker einmal, kapselt alle DB-Aufrufe
-   als streng typisierte, asynchrone Methoden und bietet zusaetzlich die
-   Datei-Helfer fuer Export (.sqlite-Download) und Import (Datei-Upload).
+   als streng typisierte, asynchrone Methoden und bietet zusätzlich die
+   Datei-Helfer für Export (.sqlite, nativer Dialog in Tauri, Download im
+   Browser) und Import.
    ========================================================================== */
 
 import * as Comlink from 'comlink'
 import type { DbApi } from './sqlite.worker'
-import type { InitResult, Snapshot, Stats } from '../types/domain'
+import type { Snapshot, Stats } from '../types/domain'
 
 /**
  * `import type` reicht hier: Wir erzeugen lediglich eine Comlink-Proxy-
- * Referenz und instanziieren den Worker ueber `new Worker(...)`.
+ * Referenz und instanziieren den Worker über `new Worker(...)`.
  */
 let apiPromise: Promise<Comlink.Remote<DbApi>> | null = null
 
@@ -28,69 +29,84 @@ function getApi(): Promise<Comlink.Remote<DbApi>> {
 }
 
 export const databaseClient = {
-  /** Oeffnet die DB (OPFS bevorzugt, Memory-Fallback) und liefert den Modus. */
-  async init(): Promise<InitResult> {
+  /** Öffnet die DB (OPFS bevorzugt, Memory-Fallback) und liefert den Modus. */
+  async init(): Promise<{ mode: 'opfs' | 'memory' }> {
     const api = await getApi()
     return api.init()
   },
 
-  /** Laedt den kompletten Datenbestand (Phasen, Themen, Sessions). */
+  /** Lädt den kompletten Datenbestand (Phasen, Knoten, Checklisten, Sessions). */
   async loadSnapshot(): Promise<Snapshot> {
     const api = await getApi()
     return api.loadSnapshot()
   },
 
-  /** Aggregierte Zahlen fuer Statusbar/Header. */
+  /** Aggregierte Zahlen für Statusbar/Header. */
   async getStats(): Promise<Stats> {
     const api = await getApi()
     return api.getStats()
   },
 
-  /** Hakt ein Thema ab bzw. reaktiviert es (setzt done_at). */
-  async setTopicDone(topicId: number, done: boolean): Promise<void> {
+  /** Schaltet ein Checklisten-Item um (Fortschrittsquelle). */
+  async setChecklistItemDone(itemId: number, done: boolean): Promise<void> {
     const api = await getApi()
-    await api.setTopicDone(topicId, done)
+    await api.setChecklistItemDone(itemId, done)
   },
 
-  /** Speichert die Notiz eines Themas. */
+  /** Speichert die Notiz eines Knotens. */
   async setTopicNote(topicId: number, note: string): Promise<void> {
     const api = await getApi()
     await api.setTopicNote(topicId, note)
   },
 
-  /** Bucht eine Lern-Session und gibt die neue Session-ID zurueck. */
+  /** Bucht eine Lern-Session und gibt die neue Session-ID zurück. */
   async addSession(topicId: number | null, minutes: number): Promise<number> {
     const api = await getApi()
     return api.addSession(topicId, minutes)
   },
 
-  /** Loescht eine Session. */
+  /** Löscht eine Session. */
   async deleteSession(sessionId: number): Promise<void> {
     const api = await getApi()
     await api.deleteSession(sessionId)
   },
-
-  /** True, wenn persistente OPFS-Speicherung aktiv ist. */
-  async isOpfs(): Promise<boolean> {
-    const api = await getApi()
-    return api.isOpfs()
-  },
 } as const
 
-/* ---------------- Datei-Export / -Import (Main-Thread) ---------------- */
+/* ---------------- Export / Import ---------------- */
+
+export class UserCancelledError extends Error {
+  constructor() {
+    super('Abgebrochen')
+    this.name = 'UserCancelledError'
+  }
+}
 
 /**
- * Exportiert die Datenbank als .sqlite-Datei und loest den Download aus.
- * Der Dateiname enthaelt Datum/Uhrzeit zur besseren Unterscheidbarkeit.
+ * Exportiert die Datenbank als .sqlite-Datei.
+ * - Tauri: nativer Speichern-Dialog, Schreiben per plugin-fs.
+ * - Browser: Download über Blob-URL.
  */
 export async function exportDatabaseToFile(): Promise<void> {
   const api = await getApi()
   const bytes = await api.exportBytes()
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
+
+  if (isTauri()) {
+    const { save } = await import('@tauri-apps/plugin-dialog')
+    const { writeFile } = await import('@tauri-apps/plugin-fs')
+    const path = await save({
+      defaultPath: `learntrack-${stamp}.sqlite`,
+      filters: [{ name: 'SQLite-Datenbank', extensions: ['sqlite', 'db', 'sqlite3'] }],
+    })
+    if (!path) throw new UserCancelledError()
+    await writeFile(path, bytes)
+    return
+  }
+
+  // Browser-Fallback: Download über temporäre Blob-URL.
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/x-sqlite3' })
   const url = URL.createObjectURL(blob)
-
   const a = document.createElement('a')
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
   a.href = url
   a.download = `learntrack-${stamp}.sqlite`
   document.body.appendChild(a)
@@ -100,16 +116,31 @@ export async function exportDatabaseToFile(): Promise<void> {
 }
 
 /**
- * Oeffnet einen Datei-Dialog, liest eine .sqlite-Datei und importiert sie.
- * Gibt den aktualisierten Snapshot zurueck (zum sofortigen UI-Refresh).
+ * Importiert eine .sqlite-Datei über den nativen Öffnen-Dialog
+ * (Tauri) bzw. einen versteckten File-Input (Browser) und gibt den
+ * aktualisierten Snapshot zurück.
  */
 export async function importDatabaseFromFile(): Promise<Snapshot> {
-  const bytes = await pickSqliteFile()
+  let bytes: Uint8Array
+
+  if (isTauri()) {
+    const { open } = await import('@tauri-apps/plugin-dialog')
+    const { readFile } = await import('@tauri-apps/plugin-fs')
+    const path = await open({
+      multiple: false,
+      filters: [{ name: 'SQLite-Datenbank', extensions: ['sqlite', 'db', 'sqlite3'] }],
+    })
+    if (!path) throw new UserCancelledError()
+    bytes = await readFile(path as string)
+  } else {
+    bytes = await pickSqliteFile()
+  }
+
   const api = await getApi()
   return api.importBytes(bytes)
 }
 
-/** Oeffnet einen versteckten File-Input und liefert die Datei-Bytes. */
+/** Öffnet einen versteckten File-Input und liefert die Datei-Bytes. */
 function pickSqliteFile(): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input')
@@ -118,7 +149,7 @@ function pickSqliteFile(): Promise<Uint8Array> {
     input.onchange = async () => {
       const file = input.files?.[0]
       if (!file) {
-        reject(new Error('Keine Datei ausgewaehlt'))
+        reject(new UserCancelledError())
         return
       }
       try {
@@ -134,18 +165,18 @@ function pickSqliteFile(): Promise<Uint8Array> {
 
 /* ---------------- Tauri-Desktop: OPFS-Spiegelung ---------------- */
 
-/** Loescht alle Nutzerdaten (Tabellen leeren + Seed neu). */
+/** Löscht alle Nutzerdaten (Tabellen leeren + Seed neu). */
 export async function resetAllData(): Promise<Snapshot> {
   const api = await getApi()
   return api.resetAll()
 }
 
 /**
- * True, wenn die App in einem Tauri-Desktop-Fenster laeuft.
- * Tauri injiziert das globale `__TAURI__`-Objekt.
+ * True, wenn die App in einem Tauri-Desktop-Fenster läuft.
+ * Tauri injiziert das globale `__TAURI_INTERNALS__`-Objekt.
  */
 export function isTauri(): boolean {
-  return typeof (globalThis as { __TAURI__?: unknown }).__TAURI__ !== 'undefined'
+  return typeof (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ !== 'undefined'
 }
 
 /**
@@ -165,7 +196,7 @@ export async function tauriMirrorPath(): Promise<string | null> {
 
 /**
  * Spiegelt den aktuellen DB-Stand in eine Datei im App-Datenordner
- * (~/Library/Application Support/com.learntrack.app/…). Laueft nur in
+ * (~/Library/Application Support/com.learntrack.app/…). Läuft nur in
  * Tauri; im Browser ist es bewusst ein No-Op. Fehler werden geschluckt —
  * die Desktop-Sicherung ist eine Bonus-Ebene, kein Blocker.
  */

@@ -1,39 +1,37 @@
 /* ==========================================================================
    LearnTrack — DB Web Worker
-   Initialisiert SQLite via WebAssembly mit OPFS-Persistenz (ueberlebt Reload
-   und Browser-Neustart). Wenn OPFS nicht verfuegbar ist, faellt die Datenbank
-   auf In-Memory zurueck. Alle DB-Aufrufe laufen im Worker, damit die UI
-   fluessig bleibt; die Kommunikation laeuft ausschliesslich ueber comlink.
+   Initialisiert SQLite via WebAssembly mit OPFS-Persistenz (überlebt Reload
+   und Browser-Neustart). Wenn OPFS nicht verfügbar ist, fällt die Datenbank
+   auf In-Memory zurück. Alle DB-Aufrufe laufen im Worker, damit die UI
+   flüssig bleibt; die Kommunikation läuft ausschließlich über comlink.
+   Fortschritt berechnet sich aus checklist_item (Schema v2), nicht mehr
+   aus einem Topic-Schalter.
    ========================================================================== */
 
 import * as Comlink from 'comlink'
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm'
-import type { Snapshot, Stats, StudySession, Topic, Phase, DbMode } from '../types/domain'
+import type { ChecklistItem, DbMode, InitResult, Phase, Snapshot, Stats, StudySession, Topic } from '../types/domain'
 import type { Database, Sqlite3Static, SqlValue } from '@sqlite.org/sqlite-wasm'
-import { SEED_PHASES, SEED_TOPICS } from './seed'
+import { ROADMAP_NODES, ROADMAP_PHASES } from '../data/roadmap'
 
 // Das Schema wird als Klartext per Vite-Raw-Import eingebunden.
 import schemaSql from './schema.sql?raw'
 
 const DB_FILENAME = 'learntrack.sqlite3'
+const SCHEMA_VERSION = '2'
 
 // Laufzustand der Worker-Instanz.
 let sqlite3: Sqlite3Static | null = null
 let db: Database | null = null
 let dbMode: DbMode = 'memory'
 
-/** Rueckgabe der Initialisierung. */
-export interface InitResult {
-  mode: DbMode
-}
-
 /**
- * Oeffnet die Datenbank: bevorzugt OPFS (persistent), sonst In-Memory.
- * Fuehrt anschliessend Schema + Seed aus.
+ * Öffnet die Datenbank: bevorzugt OPFS (persistent), sonst In-Memory.
+ * Führt anschließend Migrationen und Seed aus.
  */
 async function init(): Promise<InitResult> {
   if (!sqlite3) {
-    // sqlite3InitModule laedt das WASM und gibt das Laufzeit-Objekt zurueck.
+    // sqlite3InitModule lädt das WASM und gibt das Laufzeit-Objekt zurück.
     sqlite3 = await sqlite3InitModule()
   }
 
@@ -54,35 +52,137 @@ async function init(): Promise<InitResult> {
     dbMode = 'memory'
   }
 
-  applySchemaAndSeed()
+  migrateAndSeed()
   return { mode: dbMode }
 }
 
-/** Legt Tabellen an (idempotent) und fuellt die Seed-Daten ein. */
-function applySchemaAndSeed(): void {
+/** Aktuelle Schema-Version aus der meta-Tabelle ('0' = frisch/alt ohne Eintrag). */
+function currentSchemaVersion(): string {
   if (!db) throw new Error('DB nicht initialisiert')
-  db.exec(schemaSql)
-  seedIfNeeded()
+  const rows = db.selectObjects("SELECT value FROM meta WHERE key = 'schema_version'")
+  const row = rows[0]
+  return row === undefined ? '0' : String(row['value'])
 }
 
-/** Fuehrt die Seed-Daten genau einmal aus (INSERT OR IGNORE = idempotent). */
-function seedIfNeeded(): void {
-  if (!db) return
-  const rows = db.selectObjects("SELECT value FROM meta WHERE key = 'seeded'")
-  if (rows.length > 0) return
-
-  for (const phase of SEED_PHASES) {
-    db.exec(
-      'INSERT OR IGNORE INTO phase (id, position, title, estimate_weeks, goal) VALUES (?, ?, ?, ?, ?)',
-      { bind: [phase.id, phase.position, phase.title, phase.estimateWeeks, phase.goal] },
-    )
+/**
+ * Migrationspfad: v1 (Topics als Schalter, keine checklist_item) → v2
+ * (Checklisten als Fortschrittsquelle). Bestehender Fortschritt wird
+ * übernommen: war ein v1-Topic abgehakt, werden alle seine Checklisten-
+ * Items als erledigt gesetzt — grob korrekt, ohne Datenverlust.
+ */
+function migrateAndSeed(): void {
+  if (!db) throw new Error('DB nicht initialisiert')
+  db.exec(schemaSql)
+  const version = currentSchemaVersion()
+  if (version === '0') {
+    // Frisch oder v1: Seed einspielen; v1-Reststände migrieren.
+    seed()
+    migrateV1ToV2()
   }
-  for (const topic of SEED_TOPICS) {
+  ensureChecklistSeeded()
+  db.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '${SCHEMA_VERSION}')`)
+  recomputeTopicDone()
+}
+
+/**
+ * Legt die Roadmap-Phasen und Knoten an (idempotent, INSERT OR IGNORE) und
+ * ergänzt fehlende Checklisten-Items. Bestehende Nutzerdaten (is_done,
+ * note, done_at) bleiben unberührt.
+ */
+function seed(): void {
+  if (!db) return
+  const phaseRows = db.selectObjects('SELECT id FROM phase')
+  const knownPhases = new Set(phaseRows.map((r) => Number(r['id'])))
+
+  for (const phase of ROADMAP_PHASES) {
+    if (!knownPhases.has(phase.id)) {
+      db.exec('INSERT OR IGNORE INTO phase (id, position, title, goal) VALUES (?, ?, ?, ?)', {
+        bind: [phase.id, phase.id, phase.title, phase.goal],
+      })
+    }
+  }
+
+  const topicRows = db.selectObjects('SELECT id FROM topic')
+  const knownTopics = new Set(topicRows.map((r) => Number(r['id'])))
+  for (const node of ROADMAP_NODES) {
     db.exec('INSERT OR IGNORE INTO topic (id, phase_id, title, is_mini_project) VALUES (?, ?, ?, ?)', {
-      bind: [topic.id, topic.phaseId, topic.title, topic.isMiniProject ? 1 : 0],
+      bind: [node.id, node.phaseId, node.title, node.isMiniProject ? 1 : 0],
     })
+    if (!knownTopics.has(node.id)) {
+      seedChecklistFor(node.id)
+    }
   }
   db.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('seeded', '1')")
+}
+
+/** Legt die Checklisten-Items eines Knotens an (ID = topicId*10 + pos). */
+function seedChecklistFor(topicId: number): void {
+  if (!db) return
+  const node = ROADMAP_NODES.find((n) => n.id === topicId)
+  if (!node) return
+  node.checklist.forEach((text, position) => {
+    db!.exec('INSERT OR IGNORE INTO checklist_item (id, topic_id, position, text, is_done) VALUES (?, ?, ?, ?, 0)', {
+      bind: [topicId * 10 + position, topicId, position, text],
+    })
+  })
+}
+
+/**
+ * Nach einem Seed/Update fehlende Checklisten-Items ergänzen (z. B. wenn
+ * die Roadmap um Knoten/Items erweitert wurde).
+ */
+function ensureChecklistSeeded(): void {
+  if (!db) return
+  for (const node of ROADMAP_NODES) {
+    const rows = db.selectObjects('SELECT COUNT(*) AS n FROM checklist_item WHERE topic_id = ?', {
+      bind: [node.id],
+    })
+    const count = Number(rows[0]?.['count'] ?? rows[0]?.['COUNT(*)'] ?? 0)
+    if (count < node.checklist.length) {
+      seedChecklistFor(node.id)
+    }
+  }
+}
+
+/**
+ * v1 → v2: In v1 markierte Topics (is_done = 1) auf die neue Checklisten-
+ * Ebene heben. Ohne v1-Tabelle (frische DB) ist das ein No-Op.
+ */
+function migrateV1ToV2(): void {
+  if (!db) return
+  const hasEstimateColumn = db
+    .selectObjects("SELECT name FROM pragma_table_info('topic') WHERE name = 'estimate_weeks'").length > 0
+  // Der alte Seed nutzte estimate_weeks; wenn die Spalte fehlt, war es nie v1.
+  if (!hasEstimateColumn) return
+
+  const doneTopics = db.selectObjects('SELECT id FROM topic WHERE is_done = 1')
+  for (const row of doneTopics) {
+    const topicId = Number(row['id'])
+    db.exec('UPDATE checklist_item SET is_done = 1, done_at = CURRENT_TIMESTAMP WHERE topic_id = ?', {
+      bind: [topicId],
+    })
+  }
+}
+
+/**
+ * is_done/done_at je Topic aus den Checklisten-Items ableiten — die
+ * einzige Quelle der Wahrheit, damit nichts auseinanderlaufen kann.
+ */
+function recomputeTopicDone(): void {
+  if (!db) return
+  db.exec(`
+    UPDATE topic SET
+      is_done = CASE WHEN (
+        SELECT COUNT(*) FROM checklist_item c WHERE c.topic_id = topic.id
+      ) > 0 AND (
+        SELECT COUNT(*) FROM checklist_item c
+        WHERE c.topic_id = topic.id AND c.is_done = 0
+      ) = 0 THEN 1 ELSE 0 END,
+      done_at = CASE WHEN (
+        SELECT COUNT(*) FROM checklist_item c WHERE c.topic_id = topic.id AND c.is_done = 0
+      ) = 0 THEN COALESCE(topic.done_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      ELSE NULL END
+  `)
 }
 
 /* ---------------- Lesezugriffe ---------------- */
@@ -91,11 +191,13 @@ function loadSnapshot(): Snapshot {
   if (!db) throw new Error('DB nicht initialisiert')
   const phases = db.selectObjects('SELECT * FROM phase ORDER BY position')
   const topics = db.selectObjects('SELECT * FROM topic ORDER BY phase_id, id')
+  const checklist = db.selectObjects('SELECT * FROM checklist_item ORDER BY topic_id, position')
   const sessions = db.selectObjects('SELECT * FROM study_session ORDER BY logged_at DESC, id DESC')
 
   return {
     phases: phases.map(mapPhase),
     topics: topics.map(mapTopic),
+    checklist: checklist.map(mapChecklistItem),
     sessions: sessions.map(mapSession),
   }
 }
@@ -105,7 +207,6 @@ function mapPhase(row: Record<string, SqlValue>): Phase {
     id: Number(row['id']),
     position: Number(row['position']),
     title: String(row['title']),
-    estimateWeeks: Number(row['estimate_weeks']),
     goal: String(row['goal']),
   }
 }
@@ -122,6 +223,17 @@ function mapTopic(row: Record<string, SqlValue>): Topic {
   }
 }
 
+function mapChecklistItem(row: Record<string, SqlValue>): ChecklistItem {
+  return {
+    id: Number(row['id']),
+    topicId: Number(row['topic_id']),
+    position: Number(row['position']),
+    text: String(row['text']),
+    isDone: Number(row['is_done']) === 1,
+    doneAt: row['done_at'] === null ? null : String(row['done_at']),
+  }
+}
+
 function mapSession(row: Record<string, SqlValue>): StudySession {
   return {
     id: Number(row['id']),
@@ -133,12 +245,18 @@ function mapSession(row: Record<string, SqlValue>): StudySession {
 
 /* ---------------- Schreibzugriffe ---------------- */
 
-function setTopicDone(topicId: number, done: boolean): void {
+/**
+ * Checklisten-Item umschalten; danach wird is_done/done_at des Topics
+ * neu abgeleitet.
+ */
+function setChecklistItemDone(itemId: number, done: boolean): void {
   if (!db) return
   const doneAt = done ? new Date().toISOString() : null
-  db.exec('UPDATE topic SET is_done = ?, done_at = ? WHERE id = ?', {
-    bind: [done ? 1 : 0, doneAt, topicId],
+  db.exec('UPDATE checklist_item SET is_done = ?, done_at = ? WHERE id = ?', {
+    bind: [done ? 1 : 0, doneAt, itemId],
   })
+  const rows = db.selectObjects('SELECT topic_id FROM checklist_item WHERE id = ?', { bind: [itemId] })
+  if (rows[0]) recomputeTopicDone()
 }
 
 function setTopicNote(topicId: number, note: string): void {
@@ -179,14 +297,16 @@ function computeStats(sessions: StudySession[]): Stats {
   monday.setDate(today.getDate() + diffToMonday)
   monday.setHours(0, 0, 0, 0)
 
-  const weekMinutes = sessions.filter((s) => new Date(s.loggedAt) >= monday).reduce((sum, s) => sum + s.minutes, 0)
+  const weekMinutes = sessions
+    .filter((s) => new Date(s.loggedAt) >= monday)
+    .reduce((sum, s) => sum + s.minutes, 0)
 
   const streakDays = computeStreakDays(sessions)
   return { totalMinutes, weekMinutes, streakDays }
 }
 
 /**
- * Laengste laufende, lueckenlose Kette von Kalendertagen mit mindestens
+ * Längste laufende, lückenlose Kette von Kalendertagen mit mindestens
  * einer Session. Heute noch nicht gelernt ist erlaubt — dann beginnt die
  * Kette bei gestern (kein vorzeitiger Abbruch am Morgen).
  */
@@ -212,7 +332,7 @@ function computeStreakDays(sessions: StudySession[]): number {
   return streak
 }
 
-/** Lokales Kalenderdatum als YYYY-MM-DD (stabiler Vergleichsschluessel). */
+/** Lokales Kalenderdatum als YYYY-MM-DD (stabiler Vergleichsschlüssel). */
 function toDateKey(d: Date): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -231,15 +351,15 @@ function exportBytes(): Uint8Array {
 /**
  * Importiert eine .sqlite-Datei.
  * - OPFS:  OpfsDatabase.importDb() ersetzt die persistente Datei; danach
- *          wird die DB neu geoeffnet.
- * - Memory: Import per ATTACH + TABLE-Copy in eine frische In-Memory-DB,
- *          anschliessend Seed-Check und Snapshot-Rueckgabe.
+ *          wird die DB neu geöffnet.
+ * - Memory: Import per sqlite3_deserialize in eine frische In-Memory-DB,
+ *          anschließend Seed-Check und Snapshot-Rückgabe.
  */
 async function importBytes(bytes: Uint8Array): Promise<Snapshot> {
   if (!sqlite3) throw new Error('DB nicht initialisiert')
 
   if (dbMode === 'opfs') {
-    // Aktuelle Verbindung schliessen, Datei ersetzen, neu oeffnen.
+    // Aktuelle Verbindung schließen, Datei ersetzen, neu öffnen.
     if (db) {
       try {
         db.close()
@@ -250,11 +370,11 @@ async function importBytes(bytes: Uint8Array): Promise<Snapshot> {
     }
     await sqlite3.oo1.OpfsDb.importDb(DB_FILENAME, bytes)
     db = new sqlite3.oo1.OpfsDb(DB_FILENAME, 'c')
-    applySchemaAndSeed()
+    migrateAndSeed()
     dbMode = 'opfs'
   } else {
-    // Memory: aktuelle DB verwerfen, frische leere DB, importierte Datei
-    // per ATTACH einbinden und Inhalte uebernehmen.
+    // Memory: aktuelle DB verwerfen, importierte Datei per
+    // sqlite3_deserialize direkt als Haupt-DB einbinden.
     if (db) {
       try {
         db.close()
@@ -264,46 +384,35 @@ async function importBytes(bytes: Uint8Array): Promise<Snapshot> {
       db = null
     }
     const fresh = new sqlite3.oo1.DB(':memory:', 'c')
-    fresh.exec(schemaSql)
-
-    // Importierte Datei schreiben wir in einen temporaeren OPFS-Namen,
-    // um sie ATTACHen zu koennen. ATTACH erfordert einen VFS-Pfad; bei
-    // Memory-Modus steht OPFS nicht zur Verfuegung, daher nutzen wir den
-    // deserialisierenden Weg ueber die C-API direkt.
     const p = sqlite3.wasm.allocFromTypedArray(bytes)
-    try {
-      const rc = sqlite3.capi.sqlite3_deserialize(
-        fresh.pointer ?? 0,
-        'main',
-        p,
-        bytes.byteLength,
-        bytes.byteLength,
-        sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite3.capi.SQLITE_DESERIALIZE_RESIZEABLE,
-      )
-      if (rc !== 0) throw new Error(`sqlite3_deserialize rc=${rc}`)
-    } finally {
-      // Bei FREEONCLOSE gibt sqlite den Speicher beim Schliessen selbst frei.
-      // Bei Fehler geben wir manuell frei, damit kein Leck entsteht.
-    }
+    const rc = sqlite3.capi.sqlite3_deserialize(
+      fresh.pointer ?? 0,
+      'main',
+      p,
+      bytes.byteLength,
+      bytes.byteLength,
+      sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE | sqlite3.capi.SQLITE_DESERIALIZE_RESIZEABLE,
+    )
+    if (rc !== 0) throw new Error(`sqlite3_deserialize rc=${rc}`)
     db = fresh
     dbMode = 'memory'
-    applySchemaAndSeed()
+    migrateAndSeed()
   }
   return loadSnapshot()
 }
 
 /**
- * Setzt die Datenbank komplett zurueck: loescht alle Nutzerdaten und
- * spielt anschliessend den Seed erneut ein (Themen/Phasen bleiben).
- * Gibt den anschliessenden Snapshot zurueck.
+ * Setzt die Datenbank komplett zurück: löscht alle Nutzerdaten und
+ * spielt den Seed erneut ein. Gibt den anschließenden Snapshot zurück.
  */
 function resetAll(): Snapshot {
   if (!db) throw new Error('DB nicht initialisiert')
   db.exec('DELETE FROM study_session')
+  db.exec('DELETE FROM checklist_item')
   db.exec('DELETE FROM topic')
   db.exec('DELETE FROM phase')
-  db.exec("DELETE FROM meta WHERE key = 'seeded'")
-  applySchemaAndSeed()
+  db.exec("DELETE FROM meta WHERE key IN ('seeded', 'schema_version')")
+  migrateAndSeed()
   return loadSnapshot()
 }
 
@@ -312,7 +421,7 @@ function resetAll(): Snapshot {
 const api = {
   init,
   loadSnapshot,
-  setTopicDone,
+  setChecklistItemDone,
   setTopicNote,
   addSession,
   deleteSession,

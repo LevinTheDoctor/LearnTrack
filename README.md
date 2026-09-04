@@ -1,184 +1,247 @@
 # LearnTrack
 
-Lokale, rein im Browser laufende Web-App, um deinen Lernfortschritt auf der
-**Spring-Boot-Roadmap (8 Phasen, Stand: September 2026)** zu verfolgen — ganz
-ohne Backend, Cloud oder Server. Der komplette Datenbestand liegt als
-SQLite-Datenbank direkt im Browser.
+Lokale macOS-Desktop-App (Tauri 2) zur Lern-Roadmap für **Java & Spring Boot**
+— 10 Phasen, 79 Knoten mit abhakbaren Checklisten, vollständigen deutschen
+Lektionen, Übungen und offiziellen Quellen. Komplett offline, keine Cloud,
+kein Backend. Der Datenbestand liegt als SQLite-Datenbank lokal.
 
-Die Optik orientiert sich an **IntelliJ IDEA „New UI" mit Darcula-Theme**:
-ruhig, dicht, funktional. Dunkle Flächen, klare Linien, sparsame Akzente.
-Alternativ laeuft die App auch als native **Desktop-Anwendung (Tauri 2)**.
+Die Optik orientiert sich an **IntelliJ IDEA „New UI"** (Darcula + Light):
+ruhig, dicht, funktional — vollständig als Design-Tokens dokumentiert in
+[`DESIGN.md`](DESIGN.md).
 
 ---
 
-## Start
+## Setup
 
 ```bash
 npm install
-npm run dev
+npm run dev          # Browser-Variante auf http://127.0.0.1:5173
+npm run tauri:dev    # natives macOS-Fenster (Rust nötig)
 ```
-
-Danach im Browser `http://localhost:5173/` öffnen.
 
 Weitere Kommandos:
 
 ```bash
-npm run typecheck   # TypeScript strict — 0 Fehler, kein `any`
-npm run build       # Produktions-Build inkl. Typecheck
-npm run preview     # gebautes Ergebnis lokal ausliefern (Port 4173)
+npm run typecheck    # TypeScript strict — 0 Fehler, kein `any`
+npm run lint         # ESLint (typescript-eslint + react-hooks)
+npm test             # Vitest — 29 Tests
+npm run build        # Produktions-Build inkl. Typecheck
+npm run audit:all    # npm audit + cargo audit
 
-# Desktop-Variante (Tauri, benoetigt Rust):
-npm run tauri:dev   # entwickelt die App als natives Fenster
-npm run tauri:build # baut die Release-App (src-tauri/target/release)
+# Desktop-Release (Universal Binary: Apple Silicon + Intel):
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm run tauri:build:mac
 ```
 
-> Hinweis: `dev`/`build`/`preview` starten Vite intern über
-> `node --no-experimental-strip-types`. Das ist nötig, weil die hier genutzte
-> Node-26-Linie eine experimentelle Typ-Stripfunktion enthält, die Vite 8
-> explizit abschaltet.
+Ergebnis des macOS-Builds:
+
+```
+src-tauri/target/universal-apple-darwin/release/bundle/macos/LearnTrack.app
+src-tauri/target/universal-apple-darwin/release/bundle/dmg/LearnTrack_1.0.0_universal.dmg
+```
+
+---
+
+## ⚠️ Gatekeeper: erststart bei ad-hoc-Signatur
+
+Das Bundle ist **ad-hoc signiert** (`signingIdentity: "-"`) — ohne Apple
+Developer-Account. macOS blockiert den ersten Start daher mit „App kann
+nicht überprüft werden". Lösung:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/LearnTrack.app
+```
+
+Danach startet die App normal. Für eine spätere Verteilung mit echter
+Developer-ID: in `src-tauri/tauri.conf.json` `signingIdentity` auf die
+Developer-ID setzen und `codesign`/`notarytool` einrichten — die
+Konfiguration ist darauf vorbereitet.
 
 ---
 
 ## Was die App kann
 
-Die App ist eine vollständige **Lernplattform** mit drei Tabs:
+### Roadmap (Tab „Lernen")
 
-### Tab „Lernen" (Phasenliste + Detailansicht)
+- **10 Phasen** als aufklappbarer Verlauf mit Fortschritt je Phase —
+  berechnet aus den **abhakbaren Checklisten** der Knoten (3–6 Lernziele
+  pro Knoten), nie aus einer separaten Statusquelle.
+- **Sperrlogik:** Knoten mit unerfüllten `dependsOn`-Voraussetzungen sind
+  sichtbar, aber mit Schloss markiert; sie entsperren sich automatisch,
+  sobald ihre Voraussetzungen vollständig abgehakt sind.
+- **Detailansicht:** Ziel, Checkliste (einzeln abhakbar), Portfolio-Übung,
+  Quellen (nur https), geschätzte Dauer, vollständige deutsche
+  Markdown-Lektion mit Code-Beispielen und Best-Practice-Callouts.
+- **Suche:** live über Titel; `⌘K` springt ins Suchfeld.
+- **Notizen** pro Knoten (autogespeichert), **Zeiterfassung** mit Timer und
+  Streak-Zählung.
 
-- **Phasenliste (links):** Die 8 Roadmap-Phasen, aufklappbar, mit
-  Fortschritts-Badge `x / y` und Wochenschätzung. Suche filtert live.
-- **TopicItem:** Einzelnes Thema mit Checkbox — ein Klick hakt ab (setzt
-  `is_done` + `done_at`) und schreibt sofort in SQLite. Mini-Projekte sind
-  mit Stern + „Mini"-Tag markiert.
-- **Lektion (rechts):** Zu jedem Thema eine **vollständige deutsche
-  Markdown-Lektion** mit Kontext, Mini-Code-Beispiel, Best-Practice-Callout,
-  Mini-Projekt-Anleitung (bei is_mini_project) und einer „Weiter, wenn:"-
-  Checkliste.
-- **Fortschritt:** Gesamt im Header und pro Phase als Balken.
-- **Notiz je Thema:** Freitext-Editor (debounced gespeichert).
-- **Zeiterfassung:** Timer starten/stoppen oder Minuten manuell buchen
-  (`study_session`); Anzeige „Stunden gesamt/diese Woche".
+### Handbuch (Tab „Handbuch")
 
-### Tab „Handbuch" (konzeptuelle Lang-Doku)
+Fünf konzeptuelle Lang-Dokus: HTTP & REST, Observability, Spring Best
+Practices, Modulith vs. Microservices, App-Architektur.
 
-Fünf Guides mit eigenem Inhaltsverzeichnis und Karten-Uebersicht:
+### Einstellungen (Tab „Einstellungen")
 
-1. **HTTP & REST von Grund auf** — Methoden, Statuscodes, Idempotenz,
-   Content Negotiation, RFC-9457 ProblemDetail.
-2. **Observability** — Metrics/Logs/Traces, Micrometer, OpenTelemetry/OTLP,
-   Grafana LGTM, Actuator-Härtung (inkl. `heapdump`-Warnung).
-3. **Spring Boot Best Practices** — DI, DTO-Trennung, Flyway-Disziplin,
-   Package-Struktur.
-4. **Modulith vs. Microservices** — Entscheidungshilfe, Resilience4j,
-   Gateway, Tabelle veralteter Netflix-Module.
-5. **Wie LearnTrack funktioniert** — die Architektur dieser App selbst.
+- **Farbschema:** System (Standard) / Hell / Dunkel.
+- Persistenz-Status, Export/Import über native Datei-Dialoge, Reset mit
+  Bestätigung.
 
-### Tab „Einstellungen"
+### macOS-Konventionen
 
-Persistenz-Status (OPFS/Memory prominent), Export/Import als .sqlite-Datei,
-Tauri-Spiegel-Status, App-Info, Reset mit Bestätigungsabfrage.
+- `⌘K` Suche fokussieren, `⌘,` Einstellungen öffnen, `⌘W`/`⌘Q` wie
+  gewohnt.
+- Fenstergröße und -position werden über Neustarts gemerkt
+  (`tauri-plugin-window-state`).
+- Dark Mode folgt `prefers-color-scheme`, manuell überschreibbar.
+- `prefers-reduced-motion` wird respektiert.
+
+---
+
+## Roadmap-Inhalt
+
+| Phase | Knoten | Schwerpunkt |
+|---|---|---|
+| 0 | 13 | Java-Fundament: JVM, OOP, Collections, Generics, Streams, Records & Sealed, Optional, Exceptions, Concurrency |
+| 1 | 8 | Werkzeuge: Maven vs. Gradle, Scopes, Build-Lifecycle, IntelliJ, Git, SDKMAN, Docker |
+| 2 | 6 | Spring Core: IoC/DI, Beans & Scopes, Konfiguration, Profile, AOP |
+| 3 | 5 | Spring Boot: Auto-Configuration, Starter, application.yml, Actuator, DevTools |
+| 4 | 5 | Web & REST: Spring MVC, Validation, DTOs, ProblemDetail, OpenAPI |
+| 5 | 6 | Persistenz: JDBC, Spring Data JPA, N+1, Transaktionen, PostgreSQL, Flyway |
+| 6 | 7 | Security: Filter-Chain, AuthN/AuthZ, Hashing, JWT, OAuth2/OIDC, Method Security, CSRF/CORS |
+| 7 | 7 | Testing: JUnit 5, Mockito, Slices, Testcontainers, Test-Pyramide |
+| 8 | 9 | Integration & Messaging: RestClient, Resilience4j, Kafka/RabbitMQ, Scheduling, Modulith, Gateway |
+| 9 | 13 | Betrieb: Buildpacks, Compose, 12-Factor, Logging, Micrometer, OTel/LGTM, GraalVM |
+
+Quelle der Inhalte: `src/data/roadmap.ts` (typisiert, versionierbar) und
+`src/content/topics/*.ts` (Lektionen). Konsistenz wird durch Tests
+abgesichert (`src/data/roadmap.test.ts`): keine gebrochenen
+`dependsOn`-Referenzen, keine Zyklen, nur https-Quellen, keine
+Platzhalter.
 
 ---
 
 ## Datenpersistenz: SQLite via WASM + OPFS
 
 Die App betreibt **SQLite kompiliert nach WebAssembly**
-(`@sqlite.org/sqlite-wasm`) **in einem Web Worker**, damit die UI-Thread niemals
-blockiert. Main-Thread und Worker kommunizieren über `comlink`.
+(`@sqlite.org/sqlite-wasm`) **in einem Web Worker** (Kommunikation über
+`comlink`), damit die UI niemals blockiert.
 
-### OPFS (normaler Fall, persistent)
+- **OPFS** (Normalfall): DB-Datei im Origin Private File System —
+  überlebt Reload und App-Neustart.
+- **In-Memory-Fallback:** wenn OPFS nicht verfügbar ist (Statusbar warnt
+  gelb); Export/Import bleiben als Rettungsweg aktiv.
+- **Tauri-Desktop:** die OPFS-DB wird zusätzlich als Datei nach
+  `~/Library/Application Support/com.learntrack.app/learntrack-backup.sqlite3`
+  gespiegelt (Bonus-Ebene, blockiert nie).
 
-- DB-Datei im **Origin Private File System**: `learntrack.sqlite3`.
-- **Ueberlebt Reload und Browser-Neustart.**
-- Statusbar: **grüner Punkt + „SQLite · OPFS persistent"**.
+### Schema v2 und Migration
 
-### Fallback (In-Memory, nicht persistent)
-
-Ist OPFS **nicht verfügbar** (kein Secure Context, alter Browser,
-eingeschränkter Worker-FS-Zugriff), fällt die App auf eine **In-Memory**-DB
-zurück:
-
-- Daten **flüchtig** → bei Reload verloren.
-- **Gelber Punkt + „In-Memory (nicht persistent)"** in der Statusbar.
-- Export/Import bleiben aktiv (Rettungsweg).
-
-### Tauri-Desktop: OPFS + Datei-Spiegelung
-
-In der Desktop-App (Tauri) wird die OPFS-Datenbank **zusätzlich als Datei**
-nach `<AppData>/com.learntrack.app/learntrack-backup.sqlite3` gespiegelt,
-damit selbst ein OPFS-Problem nicht zum Datenverlust fuehrt.
+Das Schema (`src/db/schema.sql`) ist versioniert (`meta.schema_version`).
+Die Tabelle `checklist_item` ist die Fortschrittsquelle; `topic.is_done`
+wird aus ihr **abgeleitet** (kann nicht auseinanderlaufen). Bestehende
+v1-Datenbanken migrieren automatisch: abgehakte Themen werden auf ihre
+Checklisten-Items übertragen, Notizen und Sessions bleiben erhalten.
 
 ---
 
-## Datenmodell (aus dem Roadmap-Prompt, exakt umgesetzt)
+## Datenmodell
 
 ```sql
-CREATE TABLE phase (
-  id INTEGER PRIMARY KEY, position INTEGER NOT NULL,
-  title TEXT NOT NULL, estimate_weeks INTEGER NOT NULL, goal TEXT NOT NULL);
-CREATE TABLE topic (
-  id INTEGER PRIMARY KEY,
-  phase_id INTEGER NOT NULL REFERENCES phase(id),
-  title TEXT NOT NULL,
-  is_done INTEGER NOT NULL DEFAULT 0,
-  is_mini_project INTEGER NOT NULL DEFAULT 0,
-  note TEXT NOT NULL DEFAULT '',
-  done_at TEXT);
-CREATE TABLE study_session (
-  id INTEGER PRIMARY KEY,
-  topic_id INTEGER REFERENCES topic(id),
-  minutes INTEGER NOT NULL,
-  logged_at TEXT NOT NULL);
+CREATE TABLE phase (id, position, title, goal);
+CREATE TABLE topic (id, phase_id, title, is_done, is_mini_project, note, done_at);
+CREATE TABLE checklist_item (id, topic_id, position, text, is_done, done_at);
+CREATE TABLE study_session (id, topic_id, minutes, logged_at);
+CREATE TABLE meta (key, value);
 ```
 
 Die Lerninhalte liegen bewusst **nicht in der Datenbank**, sondern als
-TypeScript-Module im Bundle (`src/content/`) — die DB haelt ausschliesslich
-deine Nutzerdaten. Das macht das DB-Modell robust und haelt den Export
-klein.
+TypeScript-Module im Bundle — die DB hält ausschließlich Nutzerdaten.
 
 ---
 
-## Roadmap-Inhalt (Seed)
-
-| Phase | Wochen | Schwerpunkt |
-|---|---|---|
-| 0 | 1 | Setup: JDK 25, IntelliJ Ultimate, Git, Docker, Maven, „Hello Spring" |
-| 1 | 7 | Java-Grundlagen: OOP, Collections, Generics, Streams, Optional, Exceptions, Records |
-| 2 | 5 | Spring Core & Boot: IoC/DI, Beans, Autokonfiguration, application.yml, Profile |
-| 3 | 7 | Web & Persistenz: REST, DTOs, Validation, Spring Data JPA, Flyway, Fehlerbehandlung |
-| 4 | 4 | Testing: JUnit 5, Mockito, MockMvc, @SpringBootTest, Testcontainers |
-| 5 | 4 | Docker, Compose & 12-Factor: Buildpacks, spring-boot-docker-compose, Config |
-| 6 | 5 | Observability: Actuator, Micrometer, OpenTelemetry/OTLP, Grafana LGTM |
-| 7 | 7 | Modulith → Microservices: Spring Modulith, Resilience4j, Gateway, Capstone |
-
----
-
-## Technischer Aufbau im Überblick
+## Technischer Aufbau
 
 | Bereich | Technologie |
 | --- | --- |
-| UI | React 19 + TypeScript (strict, ohne `any`), Vite 8 |
-| Styling | CSS Modules + Custom Properties (`src/styles/tokens.css`) |
-| Persistenz | SQLite WASM (`@sqlite.org/sqlite-wasm`) + OPFS, Web Worker, comlink |
-| Desktop | Tauri 2 (Rust-Skeleton, plugin-fs fuer Spiegelung) |
-| Server | Keiner — reine Client-App |
+| UI | React 19 + TypeScript (strict, kein `any`), Vite 8 |
+| Styling | CSS Modules + Custom Properties (`src/styles/tokens.css`), dokumentiert in DESIGN.md |
+| State | **zustand** (Seletoren statt monolithischem Context) |
+| Persistenz | SQLite WASM + OPFS, Web Worker, comlink |
+| Desktop | Tauri 2 (fs/dialog/opener/window-state-Plugins, Least-Privilege-Capabilities) |
+| Tests | Vitest + Testing Library |
+| Server | Keiner — reine lokale App |
 
 ### Relevante Dateien
 
 ```
 src/
-  db/schema.sql            — DDL (phase / topic / study_session / meta)
-  db/seed.ts               — Seed-Daten (8 Phasen + Themen, idempotent)
-  db/sqlite.worker.ts      — Web Worker: SQLite-WASM, OPFS/Memory, Comlink.expose
-  db/database.ts           — Comlink-Proxy + Export/Import + Tauri-Spiegelung
-  content/topics/p0..p7.ts — Lektionen pro Topic (Markdown als TS-Module)
-  content/guides/*.ts      — Handbuch-Seiten (HTTP, Observability, …)
-  content/index.ts         — Aggregator (TOPIC_LESSONS, GUIDES)
-  components/Markdown/     — eigener MD-Renderer (XSS-sicher, JB-Optik)
-  components/{TabBar,HandbookView,SettingsView,TopicDetail,…}/
-  state/ProgressContext.tsx — App-Zustand, Aktionen (toggle/note/session/…)
+  data/roadmap.ts          — Roadmap: 10 Phasen, 79 Knoten (typisiert)
+  content/topics/*.ts      — Lektionen je Phase (Markdown als TS-Module)
+  content/guides/*.ts      — Handbuch-Seiten
+  db/schema.sql            — DDL (phase / topic / checklist_item / study_session / meta)
+  db/sqlite.worker.ts      — Web Worker: SQLite-WASM, OPFS/Memory, Schema v2 + Migration
+  db/database.ts           — Comlink-Proxy + native Export/Import-Dialoge + Tauri-Spiegelung
+  state/store.ts           — zustand-Store mit optimistischen Updates
+  state/progress.ts        — Fortschritts- & Sperrlogik (rein, getestet)
+  components/{PhaseList,TopicDetail,TopicItem,Markdown,…}/
+  hooks/useTheme.ts        — Dark/Light/System
 src-tauri/
-  tauri.conf.json          — Identifier, Fenster, Bundle, Icons
-  src/{main.rs,lib.rs}     — minimales Tauri-Skeleton (FS-Plugin)
-  Cargo.toml               — learntrack_lib, tauri + plugin-fs 2.x
+  tauri.conf.json          — CSP, Bundle (app+dmg), Ad-hoc-Signatur
+  capabilities/default.json — Least-Privilege-Permissions
+  src/{main.rs,lib.rs}     — Tauri-Skeleton (fs/dialog/opener/window-state)
+assets/
+  icon.svg, icon.png       — App-Icon (1024², macOS-Konvention)
+  logo.svg                 — Logo (Fortschritts-Motiv)
 ```
+
+---
+
+## Sicherheit
+
+- **CSP** in `tauri.conf.json`: `default-src 'self'`, kein `eval`, keine
+  Inline-Scripts (`style-src 'unsafe-inline'` nur für CSS Modules).
+- **Capabilities nach Least Privilege** (`src-tauri/capabilities/default.json`):
+  `core:default`, FS nur auf `$APPDATA/**`, Dialog-Permissions für
+  Export/Import, `opener:allow-open-url` mit https-Prüfung im Frontend.
+- **Kein `dangerouslySetInnerHTML`** — der eigene Markdown-Renderer baut
+  React-Knoten (durch Tests abgesichert).
+- **`freezePrototype: true`**, `withGlobalTauri: false`.
+- **Vite:** `server.host: "127.0.0.1"`, `server.fs.strict: true`,
+  `build.sourcemap: false`.
+- Externe Links öffnen nur `https:`-URLs über das opener-Plugin.
+
+---
+
+## Dependency-Begründungen
+
+Jede Runtime-Dependency begründet:
+
+| Paket | Warum |
+|---|---|
+| `react`, `react-dom` | UI-Framework (Prompt-Vorgabe) |
+| `zustand` | State-Layer (Prompt-Vorgabe); minimal, Selektoren statt Context-Re-Renders |
+| `comlink` | Typsichere Worker-RPC-Brücke für den SQLite-Worker; handgeschriebenes postMessage-Protokoll wäre fehleranfälliger |
+| `@sqlite.org/sqlite-wasm` | Offizielle SQLite-WASM-Distribution; OPFS-Persistenz ohne eigenes WASM-Build |
+| `@tauri-apps/plugin-opener` | Sicheres Öffnen externer https-Links (ersetzt `target=_blank`) |
+| `@tauri-apps/plugin-dialog`, `@tauri-apps/plugin-fs` | Native Datei-Dialoge + Schreiben des Exports (devDependency `plugin-fs` wurde hierfür runtime) |
+| `@tauri-apps/api` | Tauri-Pfad-APIs für die Spiegelung |
+
+Keine Icon-Library, kein UI-Kit, kein CSS-Framework — alle Icons sind
+eigene SVGs (`public/icons.svg`), das Design-System ist eigenständig
+(DESIGN.md).
+
+---
+
+## Definition of Done — Status
+
+- [x] `npm run typecheck`, `npm run lint`, `npm test` laufen fehlerfrei
+- [x] `npm run tauri:build:mac` erzeugt `.app` **und** `.dmg`
+- [x] Fortschritt überlebt Neustart (OPFS + Datei-Spiegelung)
+- [x] Alle 10 Phasen mit echten Inhalten gefüllt, nichts ist Platzhalter
+- [x] `DESIGN.md` dokumentiert den Stil vollständig als Tokens
+- [x] Keine hardcodierten Farben, Schriftgrößen, Abstände oder Radien
+- [x] Logo in App-Icon, Dock und App sichtbar und konsistent
+- [x] Bedienbar mit Tastatur, Fokus jederzeit sichtbar
+- [x] `npm audit` + `cargo audit` ohne Vulnerabilities
+- [x] Keine Dependency ohne Begründung (siehe Tabelle oben)

@@ -80,7 +80,9 @@ function migrateAndSeed(): void {
     migrateV1ToV2()
   }
   ensureChecklistSeeded()
-  db.exec(`INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', '${SCHEMA_VERSION}')`)
+  db.exec("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)", {
+    bind: [SCHEMA_VERSION],
+  })
   recomputeTopicDone()
 }
 
@@ -121,7 +123,7 @@ function seedChecklistFor(topicId: number): void {
   const node = ROADMAP_NODES.find((n) => n.id === topicId)
   if (!node) return
   node.checklist.forEach((text, position) => {
-    db!.exec('INSERT OR IGNORE INTO checklist_item (id, topic_id, position, text, is_done) VALUES (?, ?, ?, ?, 0)', {
+    db!.exec('INSERT OR IGNORE INTO checklist_item (id, topic_id, position, text, is_done) VALUES (?, ?, ?, ?, ?)', {
       bind: [topicId * 10 + position, topicId, position, text, 0],
     })
   })

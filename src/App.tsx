@@ -25,6 +25,7 @@ void initStore()
 
 export default function App() {
   const isReady = useProgressStore((s) => s.isReady)
+  const error = useProgressStore((s) => s.error)
   const view = useProgressStore((s) => s.view)
   const searchQuery = useProgressStore((s) => s.searchQuery)
   const selectedTopicId = useProgressStore((s) => s.selectedTopicId)
@@ -89,7 +90,33 @@ export default function App() {
     [sessions, topics],
   )
 
-  if (!isReady) return null // kurzer Ladezustand
+  /* Fehler sichtbar machen statt still leer: Die Statusbar zeigt sie
+     bereits; bei init-Fehlern (isReady ohne Daten) hier eine Meldung. */
+  const showError = error !== null && error !== ''
+
+  if (!isReady) {
+    return (
+      <div style={{ height: '100vh', display: 'grid', placeItems: 'center' }}>
+        <span>Datenbank wird geöffnet …</span>
+      </div>
+    )
+  }
+
+  if (showError && topics.length === 0) {
+    return (
+      <div style={{ height: '100vh', display: 'grid', placeItems: 'center', padding: 'var(--space-6)' }}>
+        <div style={{ maxWidth: '60ch', color: 'var(--text-default)' }}>
+          <h1 style={{ color: 'var(--accent-red)', fontSize: 'var(--font-size-h1)', marginBottom: 'var(--space-3)' }}>
+            Die Datenbank konnte nicht geladen werden
+          </h1>
+          <p style={{ marginBottom: 'var(--space-2)' }}>{error}</p>
+          <p style={{ color: 'var(--text-muted)' }}>
+            Versuche die App neu zu starten. Falls der Fehler bestehen bleibt, melde ihn über das Repository.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   const sidebar =
     view === 'lernen' ? (

@@ -64,13 +64,21 @@ export interface ProgressState {
   doneCount: number
 }
 
-/* ------------------------- Ablgeleitete Selektoren ------------------------- */
+/* ------------------------- Abgeleitete Selektoren ------------------------- */
 
-/** Checklisten-Items je Knoten (Reihenfolge = Position). */
+/*
+ * Selektoren, die neue Objekte/Maps zurückgeben, dürfen NICHT direkt an
+ * useProgressStore gereicht werden: zustand vergleicht per Object.is und
+ * ein frisch gebautes Map triggert sonst „Maximum update depth exceeded"
+ * (React #185). Diese Selektoren werden mit useMemo/useShallow genutzt —
+ * oder die Komponente wählt das Roh-Array und gruppiert selbst (memoisiert).
+ */
+
+/** Checklisten-Items je Knoten — NUR mit useMemo/shallow-Vergleich nutzen. */
 export const selectChecklistByTopic = (s: ProgressState): Map<number, ChecklistItem[]> =>
   groupChecklistByTopic(s.checklist)
 
-/** Knoten-Gruppierung je Phase. */
+/** Knoten-Gruppierung je Phase — NUR mit useMemo-Vergleich nutzen. */
 export const selectTopicsByPhase = (s: ProgressState): Map<number, Topic[]> => {
   const map = new Map<number, Topic[]>()
   for (const t of s.topics) {
@@ -81,11 +89,14 @@ export const selectTopicsByPhase = (s: ProgressState): Map<number, Topic[]> => {
   return map
 }
 
-/** Sperrstatus je Knoten (dependsOn nicht erfüllt = gesperrt). */
+/**
+ * Sperrstatus je Knoten (dependsOn nicht erfüllt = gesperrt) — mit
+ * useMemo/useShallow nutzen oder als berechnetes Feld lesen.
+ */
 export const selectLockedTopics = (s: ProgressState): Map<number, boolean> =>
   computeLockedTopics(s.topics)
 
-/** Zuletzt ausgewählter Knoten oder null. */
+/** Zuletzt ausgewählter Knoten oder null (stabil: Referenz aus topics). */
 export const selectSelectedTopic = (s: ProgressState): Topic | null =>
   s.selectedTopicId !== null ? s.topics.find((t) => t.id === s.selectedTopicId) ?? null : null
 

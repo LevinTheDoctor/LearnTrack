@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Topic } from '../../types/domain'
-import { useProgressStore, selectLockedTopics } from '../../state/store'
+import { useProgressStore } from '../../state/store'
 import { ROADMAP_PHASES } from '../../data/roadmap'
-import { topicProgress } from '../../state/progress'
+import { computeLockedTopics, topicProgress } from '../../state/progress'
 import { TopicItem } from '../TopicItem/TopicItem'
 import styles from './PhaseList.module.css'
 
@@ -35,7 +35,13 @@ export function PhaseList({
   const [collapsedPhaseIds, setCollapsedPhaseIds] = useState<Set<number>>(new Set())
 
   const checklist = useProgressStore((s) => s.checklist)
-  const lockedTopics = useProgressStore(selectLockedTopics)
+
+  /* Sperrstatus aus dem Roh-Array ableiten — memoisiert, damit der
+     Selektor nicht bei jedem Aufruf eine neue Map baut (React #185). */
+  const lockedTopics = useMemo(
+    () => computeLockedTopics(topics),
+    [topics],
+  )
 
   const togglePhase = (phaseId: number) => {
     setCollapsedPhaseIds((prev) => {

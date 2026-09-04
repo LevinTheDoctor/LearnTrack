@@ -1,23 +1,23 @@
 /* ==========================================================================
-   LearnTrack — Lektionen Phase 4: Testing
-   IDs 401..407.
+   LearnTrack — Lektionen Phase 7: Testing
+   Node-IDs 801..807 (siehe src/data/roadmap.ts).
    ========================================================================== */
 
 import type { TopicLessonMap } from '../types'
 
-export const PHASE4_LESSONS: TopicLessonMap = {
-  401: `
+export const TESTING_LESSONS: TopicLessonMap = {
+  801: `
 ## Was ist das?
 
 **JUnit 5 (Jupiter)** ist das Standard-Testframework. Zentrale Annotationen:
 \`@Test\`, \`@BeforeEach\` (vor jedem Test), \`@ParameterizedTest\` (Test mit
-mehreren Eingaengen), plus die Assertions-Bibliothek **AssertJ**
+mehreren Eingaben), plus die Assertions-Bibliothek **AssertJ**
 (\`assertThat(...)\`).
 
 ## Warum ist es wichtig?
 
-Ohne automatisierte Tests ist Refactoring russisch Roulette. Tests sind die
-Grundlage, um in den naechsten Phasen mutig umzubauen.
+Ohne automatisierte Tests ist Refactoring russisches Roulette. Tests sind die
+Grundlage, um in den nächsten Phasen mutig umzubauen.
 
 \`\`\`java
 class ProgressServiceTest {
@@ -36,30 +36,38 @@ class ProgressServiceTest {
     assertThat(service.findById(5L)).isPresent()
         .get().extracting(Topic::isDone).isEqualTo(true);
   }
+
+  @ParameterizedTest
+  @ValueSource(ints = {0, -1, -100})
+  void rejectsNonPositiveAmounts(int minutes) {
+    assertThatThrownBy(() -> service.bookSession(null, minutes))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }
 \`\`\`
 
 > **Best Practice:** Testname als lesbarer Satz mit Unterstrichen
-> („completeTopic_marksDone"), ein Test prueft genau ein Verhalten.
+> („completeTopic_marksDone"), ein Test prüft genau ein Verhalten.
 > Nutze AssertJs fluente Assertions statt \`assertEquals\` — lesbarer und
 > bessere Fehlermeldungen.
 
 **Weiter, wenn:**
-- [ ] Du kannst einen roten/gruenen Zyklus (erst Test, dann Code) selbst durchlaufen
-- [ ] Du nutzt AssertJ-Fluents statt assertEquals
+- [ ] Einen roten/grünen Zyklus (erst Test, dann Code) durchlaufen
+- [ ] AssertJ-Fluents statt assertEquals genutzt
 
 **Quellen:** [JUnit 5 User Guide](https://junit.org/junit5/docs/current/user-guide/)
 `,
 
-  402: `
+  802: `
 ## Was ist das?
 
-**Mockito** erzeugt Test-Doubles (Mocks) fuer Abhaengigkeiten. Mit
-\`when(...).thenReturn(...)\` steuerst du das Verhalten des Mocks.
+**Mockito** erzeugt Test-Doubles (Mocks) für Abhängigkeiten. Mit
+\`when(...).thenReturn(...)\` steuerst du das Verhalten des Mocks, mit
+\`verify(...)\` prüfst du Interaktionen.
 
 ## Warum ist es wichtig?
 
-Unit-Tests isolieren die Klasse unter Test von ihren Abhaengigkeiten — dein
+Unit-Tests isolieren die Klasse unter Test von ihren Abhängigkeiten — dein
 Service testet nicht „die Datenbank", sondern das Verhalten bei gegebenem
 Repository-Antwortverhalten.
 
@@ -67,7 +75,7 @@ Repository-Antwortverhalten.
 class ProgressServiceTest {
 
   // seit Spring Boot 3.4: @MockitoBean ersetzt @MockBean im Kontext-Test,
-  // fuer reine Unit-Tests reicht @ExtendWith(MockitoExtension.class) + @Mock
+  // für reine Unit-Tests reicht @ExtendWith(MockitoExtension.class) + @Mock
   @Mock PhaseRepository repository;
   @InjectMocks ProgressService service;
 
@@ -81,19 +89,19 @@ class ProgressServiceTest {
 }
 \`\`\`
 
-> **Best Practice:** Mocke nur **Abhaengigkeiten**, nicht die
+> **Best Practice:** Mocke nur **Abhängigkeiten**, nicht die
 > Domain-Klasse unter Test. Schreibe Testdaten sprechend (Arrange → Act →
 > Assert-Kommentare helfen). Nutze \`assertThatThrownBy\`/\`assertThatExceptionOfType\`
-> fuer Fehlerpfade.
+> für Fehlerpfade.
 
 **Weiter, wenn:**
-- [ ] Du kannst \`when/thenReturn\` vs. \`verify\` einsetzen
-- [ ] Du hast einen Service-Test mit Mock fuer das Repository
+- [ ] \`when/thenReturn\` vs. \`verify\` gezielt eingesetzt
+- [ ] Service-Test mit Mock für das Repository geschrieben
 
-**Quellen:** [Mockito Dokumentation](https://javadoc.io/doc/org.mockito/mockito-core/latest/org/mockito/Mockito.html)
+**Quellen:** [Mockito-Dokumentation](https://javadoc.io/doc/org.mockito/mockito-core/latest/org/mockito/Mockito.html)
 `,
 
-  403: `
+  803: `
 ## Was ist das?
 
 **\`@WebMvcTest\`** ist ein Test-Slice: Es startet **nur** die Web-Schicht
@@ -118,34 +126,34 @@ class TopicControllerTest {
   void createTopic_rejectsBlankTitle() throws Exception {
     mockMvc.perform(post("/api/topics")
             .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"title\": \"\"}"))
+            .content("{\\"title\\": \\"\\"}"))
         .andExpect(status().isBadRequest());
   }
 }
 \`\`\`
 
-> **Best Practice:** \`@WebMvcTest\` deckt NUR Web-Logik ab — Fachlogik gehoert
-> in Service-Tests. Verwende \`jsonPath()\` um das Response-JSON zu pruefen,
+> **Best Practice:** \`@WebMvcTest\` deckt NUR Web-Logik ab — Fachlogik gehört
+> in Service-Tests. Verwende \`jsonPath()\` um das Response-JSON zu prüfen,
 > und teste explizit die Statuscodes (200/201/400/404).
 
 **Weiter, wenn:**
-- [ ] Du hast einen \`@WebMvcTest\` fuer mindestens einen Controller
-- [ ] Du kannst \`@MockBean\` (alt) von \`@MockitoBean\` (neu seit Boot 3.4) unterscheiden
+- [ ] Ein \`@WebMvcTest\` für mindestens einen Controller
+- [ ] \`@MockBean\` (alt) von \`@MockitoBean\` (neu seit Boot 3.4) unterschieden
 
-**Quellen:** [Spring-Boot-Referenz: Testing — @WebMvcTest](https://docs.spring.io/spring-boot/testing/index.html#testing.spring-boot-applications.spring-mvc-tests)
+**Quellen:** [Spring-Boot-Referenz: @WebMvcTest](https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html)
 `,
 
-  404: `
+  804: `
 ## Was ist das?
 
 **\`@SpringBootTest\`** startet den vollen Anwendungs-Kontext (echte Beans,
-echte Konfiguration). \**@DataJpaTest\`** ist ein Slice-Nur-Persistenz-Test.
+echte Konfiguration). **\`@DataJpaTest\`** ist ein nur-Persistenz-Slice.
 \`WebTestClient\`/\`RestAssured\` machen echte HTTP-End-to-End-Tests.
 
 ## Warum ist es wichtig?
 
 Integrationstests finden Konfigurationsfehler, die Unit-Tests nicht sehen:
-fehlende Beans, falsche Properties, serialisierungsfehlerhafte Records.
+fehlende Beans, falsche Properties, Serialisierungsfehler in Records.
 
 \`\`\`java
 @SpringBootTest
@@ -171,18 +179,18 @@ class TopicRepositoryTest {
 \`\`\`
 
 > **Best Practice:** \`@SpringBootTest\` sparsam einsetzen (teuer). Nutze es
-> als e2e-Smoke-Test, und Slices (WebMvc/DataJpa) fuer fokussiertes Testen.
+> als e2e-Smoke-Test, und Slices (WebMvc/DataJpa) für fokussiertes Testen.
 > \`contextLoads()\` mindestens einmal: es beweist, dass Autokonfiguration
 > und Bean-Verdrahtung stimmen.
 
 **Weiter, wenn:**
-- [ ] Du kennst den Unterschied Slice-Test vs. Full-Context-Test
-- [ ] Ein \`@SpringBootTest\` laeuft lokal gruen
+- [ ] Unterschied Slice-Test vs. Full-Context-Test erklärt
+- [ ] Ein \`@SpringBootTest\` läuft lokal grün
 
 **Quellen:** [Spring-Boot-Referenz: Testing](https://docs.spring.io/spring-boot/reference/testing/index.html)
 `,
 
-  405: `
+  805: `
 ## Was ist das?
 
 **Testcontainers** startet echte Datenbanken (PostgreSQL) in Docker,
@@ -213,33 +221,36 @@ class TopicRepositoryContainersTest {
 }
 \`\`\`
 
-\`\`\`groovy
-// build.gradle — Testabhaengigkeiten
-testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+\`\`\`xml
+<dependency>
+  <groupId>org.springframework.boot</groupId>
+  <artifactId>spring-boot-testcontainers</artifactId>
+  <scope>test</scope>
+</dependency>
 \`\`\`
 
 > **Best Practice:** Container als \`static\` halten (wird einmal pro Klasse
 > gestartet), und \`@ServiceConnection\` statt manueller
-> Properties-Ueberschreibung verwenden — das ist der Boot-4-idiomatische Weg.
+> Properties-Überschreibung verwenden — das ist der Boot-4-idiomatische Weg.
 
 **Weiter, wenn:**
-- [ ] Ein \`@DataJpaTest\` laeuft gegen Testcontainers-PostgreSQL
-- [ ] Docker laeuft lokal und die Container starten/saubern sich auf
+- [ ] Ein \`@DataJpaTest\` läuft gegen Testcontainers-PostgreSQL
+- [ ] Docker läuft lokal und die Container starten/räumen sich auf
 
 **Quellen:** [Testcontainers for Java](https://java.testcontainers.org) ·
-[Spring-Boot-Referenz: Docker Compose / Testcontainers](https://docs.spring.io/spring-boot/reference/features/dev-services.html)
+[Spring-Boot-Referenz: Dev Services](https://docs.spring.io/spring-boot/reference/features/dev-services.html)
 `,
 
-  406: `
+  806: `
 ## Was ist das?
 
-Die **Testpyramide**: Viele schnelle Unit-Tests bilden die Basis, darueber
+Die **Testpyramide**: Viele schnelle Unit-Tests bilden die Basis, darüber
 weniger Integrations-Tests, und an der Spitze wenige langsame End-to-End-
 Tests (UI/Browser).
 
 ## Warum ist es wichtig?
 
-Die Verteilung entscheidet ueber Geschwindigkeit und Zuverlaessigkeit der
+Die Verteilung entscheidet über Geschwindigkeit und Zuverlässigkeit der
 Suite. Zu viele e2e-Tests machen die Pipeline langsam und flaky.
 
 \`\`\`text
@@ -252,45 +263,45 @@ Suite. Zu viele e2e-Tests machen die Pipeline langsam und flaky.
 
 > **Best Practice:** Frage bei jedem neuen Test: „Was ist die kleinste
 > Einheit, die das Verhalten beweist?" Wenn ein reiner Unit-Test ausreicht,
-> brauchst du keinen \`@SpringBootTest\`. Verhalte dich so als wird die
+> brauchst du keinen \`@SpringBootTest\`. Verhandle so, als würde die
 > Pipeline minutenlang bezahlt — denn das tut sie.
 
 **Weiter, wenn:**
-- [ ] Du kannst zu jedem deiner Tests sagen, auf welcher Pyramidenebene er liegt
+- [ ] Du kannst zu jedem deiner Tests die Pyramidenebene benennen
 - [ ] Deine Suite enthält mindestens zwei Ebenen (Unit + Integration)
 
 **Quellen:** [Martin Fowler: The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html)
 `,
 
-  407: `
-## Mini-Projekt: Testsuite fuer „LearnTrack REST-API"
+  807: `
+## Mini-Projekt: Testsuite für „LearnTrack REST-API"
 
-Du statte die API aus Phase 3 mit einer kompletten Testsuite aus: vom
-schnellen Unit-Test bis zum containergestuetzten Integrationstest.
+Du stattest die API aus Phase 5 mit einer kompletten Testsuite aus: vom
+schnellen Unit-Test bis zum containergestützten Integrationstest.
 
 ## Auftrag
 
 1. **Unit**: \`ProgressServiceTest\` mit Mockito — Repository gemockt, kein
    Spring-Kontext.
 2. **Web**: \`TopicControllerTest\` mit \`@WebMvcTest\` + MockMvc:
-   400 bei ungueltigem Payload, 404 bei fehlender ID, 201 bei korrekter
+   400 bei ungültigem Payload, 404 bei fehlender ID, 201 bei korrekter
    Erstellung.
 3. **Persistenz**: \`TopicRepositoryTest\` mit \`@DataJpaTest\` +
    Testcontainers-PostgreSQL — echtes SQL gegen Docker.
 4. **Integration**: \`LearnTrackApplicationTests\` mit \`@SpringBootTest\` +
    \`contextLoads()\`.
-5. Sicherstellen, dass \`./mvnw verify\` lokal und spaeter in CI alles baut
+5. Sicherstellen, dass \`./mvnw verify\` lokal und später in CI alles baut
    und testet.
 
 > **Best Practice:** Beachte die Pyramide: Mehr Unit- als Slice- als
 > e2e-Tests. Der \`@SpringBootTest\` soll beweisen, dass alles zusammen
-> verdrahtet ist — nicht Fachlogik pruefen. Halte die Tests schnell: Wenn
+> verdrahtet ist — nicht Fachlogik prüfen. Halte die Tests schnell: Wenn
 > \`verify\` > 2 Minuten dauert, ist etwas falsch aufgeteilt.
 
 **Weiter, wenn:**
-- [ ] Alle vier Testarten sind vorhanden und gruen
-- [ ] \`./mvnw verify\` laeuft lokal ohne Docker-Fehler
-- [ ] Beim bewussten Fehler-Einfuegen schlaegt mindestens ein Test an
+- [ ] Alle vier Testarten vorhanden und grün
+- [ ] \`./mvnw verify\` läuft lokal ohne Docker-Fehler
+- [ ] Beim bewussten Fehler-Einfügen schlägt mindestens ein Test an
 
 **Quellen:** [Baeldung: Testing in Spring Boot](https://www.baeldung.com/spring-boot-testing)
 `,

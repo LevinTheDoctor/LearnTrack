@@ -65,6 +65,31 @@
   background: var(--accent-yellow);
 }
 
+/* Segmentierte Auswahl (Theme-Modus) im New-UI-Stil. */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.segment {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-small);
+  color: var(--text-default);
+  background: transparent;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.segment:hover {
+  background: var(--bg-hover);
+}
+
+.segmentActive {
+  background: var(--bg-selected-active);
+  color: var(--text-on-accent);
+}
+
 .button {
   display: inline-flex;
   align-items: center;

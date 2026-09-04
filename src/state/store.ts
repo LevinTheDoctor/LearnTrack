@@ -58,6 +58,10 @@ export interface ProgressState {
   exportDb: () => Promise<void>
   importDb: () => Promise<void>
   resetDb: () => Promise<void>
+
+  /* ----- berechnete Felder (bei jedem relevanten Update neu gesetzt) ----- */
+  overallPercent: number
+  doneCount: number
 }
 
 /* ------------------------- Ablgeleitete Selektoren ------------------------- */
@@ -80,9 +84,6 @@ export const selectTopicsByPhase = (s: ProgressState): Map<number, Topic[]> => {
 /** Sperrstatus je Knoten (dependsOn nicht erfüllt = gesperrt). */
 export const selectLockedTopics = (s: ProgressState): Map<number, boolean> =>
   computeLockedTopics(s.topics, s.checklist)
-
-/** Gesamt-Fortschritt: erledigte Knoten / Gesamtzahl. */
-export const selectDoneCount = (s: ProgressState): number => s.topics.filter((t) => t.isDone).length
 
 /** Zuletzt ausgewählter Knoten oder null. */
 export const selectSelectedTopic = (s: ProgressState): Topic | null =>
@@ -120,6 +121,8 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
   view: 'lernen',
   searchQuery: '',
   themeMode: 'system',
+  overallPercent: 0,
+  doneCount: 0,
 
   /* ---------------- Init (einmalig beim Boot) ---------------- */
   /* Wird von initStore() angestoßen, nicht beim Store-Creation. */
@@ -145,11 +148,11 @@ export const useProgressStore = create<ProgressState>((set, get) => ({
     try {
       await databaseClient.setChecklistItemDone(itemId, done)
       const snap = await databaseClient.loadSnapshot()
-      set({ checklist: snap.checklist, topics: snap.topics })
+      set({ checklist: snap.checklist, topics: snap.topics, ...derivedFields(snap.checklist, snap.topics) })
       await refreshAfterWrite(set)
     } catch (err) {
       // Rollback bei Fehlschlag — UI zeigt nie einen falschen Zustand an.
-      set({ checklist: prev, error: toErrorMessage(err, 'Abhaken fehlgeschlagen') })
+      set({ checklist: prev, ...derivedFields(prev, get().topics), error: toErrorMessage(err, 'Abhaken fehlgeschlagen') })
     }
   },
 
@@ -227,8 +230,19 @@ function applySnapshot(
     checklist: snap.checklist,
     sessions: snap.sessions,
     selectedTopicId: null,
+    ...derivedFields(snap.checklist, snap.topics),
   })
   void databaseClient.getStats().then((stats) => set({ stats }))
+}
+
+/** Berechnete Felder (Fortschritt, erledigte Knoten) je Snapshot. */
+function derivedFields(checklist: ChecklistItem[], topics: Topic[]): Partial<ProgressState> {
+  const total = checklist.length
+  const done = checklist.filter((i) => i.isDone).length
+  return {
+    overallPercent: total === 0 ? 0 : Math.round((done / total) * 100),
+    doneCount: topics.filter((t) => t.isDone).length,
+  }
 }
 
 /**

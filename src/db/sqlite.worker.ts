@@ -122,7 +122,7 @@ function seedChecklistFor(topicId: number): void {
   if (!node) return
   node.checklist.forEach((text, position) => {
     db!.exec('INSERT OR IGNORE INTO checklist_item (id, topic_id, position, text, is_done) VALUES (?, ?, ?, ?, 0)', {
-      bind: [topicId * 10 + position, topicId, position, text],
+      bind: [topicId * 10 + position, topicId, position, text, 0],
     })
   })
 }
@@ -134,10 +134,8 @@ function seedChecklistFor(topicId: number): void {
 function ensureChecklistSeeded(): void {
   if (!db) return
   for (const node of ROADMAP_NODES) {
-    const rows = db.selectObjects('SELECT COUNT(*) AS n FROM checklist_item WHERE topic_id = ?', {
-      bind: [node.id],
-    })
-    const count = Number(rows[0]?.['count'] ?? rows[0]?.['COUNT(*)'] ?? 0)
+    const rows = db.selectObjects('SELECT COUNT(*) AS n FROM checklist_item WHERE topic_id = ?', [node.id])
+    const count = Number(rows[0]?.['n'] ?? 0)
     if (count < node.checklist.length) {
       seedChecklistFor(node.id)
     }
@@ -255,7 +253,7 @@ function setChecklistItemDone(itemId: number, done: boolean): void {
   db.exec('UPDATE checklist_item SET is_done = ?, done_at = ? WHERE id = ?', {
     bind: [done ? 1 : 0, doneAt, itemId],
   })
-  const rows = db.selectObjects('SELECT topic_id FROM checklist_item WHERE id = ?', { bind: [itemId] })
+  const rows = db.selectObjects('SELECT topic_id FROM checklist_item WHERE id = ?', [itemId])
   if (rows[0]) recomputeTopicDone()
 }
 

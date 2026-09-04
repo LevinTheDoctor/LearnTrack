@@ -1,34 +1,41 @@
 import { useMemo, useState } from 'react'
-import type { Phase, Topic } from '../../types/domain'
+import type { Topic } from '../../types/domain'
+import { useProgressStore, selectLockedTopics } from '../../state/store'
+import { NODE_BY_ID, ROADMAP_PHASES } from '../../data/roadmap'
+import { topicProgress } from '../../state/progress'
 import { TopicItem } from '../TopicItem/TopicItem'
 import styles from './PhaseList.module.css'
 
 interface PhaseListProps {
-  phases: Phase[]
-  topicsByPhase: Map<number, Topic[]>
+  topics: Topic[]
   selectedTopicId: number | null
   /** Suchtext: leer = alle anzeigen, sonst live filtern. */
   searchQuery: string
-  onToggleTopic: (topicId: number, done: boolean) => void
+  /** Checklisten-Item umschalten (Fortschrittsquelle). */
+  onToggleItem: (itemId: number, done: boolean) => void
+  /** Zeilen-Klick: Knoten in der Detailansicht anzeigen. */
   onSelectTopic: (topicId: number) => void
 }
 
 /**
  * Linke, aufklappbare Liste: Pro Phase eine Zeile mit Chevron, Titel,
- * Fortschritts-Badge (x/y) und Wochenschaetzung; darunter eingerueckt
- * die TopicItems. Live-Suche blendet nicht passende Phasen/Topics aus.
+ * Fortschritts-Badge (aus Checklisten) und Stundenschätzung; darunter
+ * eingerückt die TopicItems. Live-Suche blendet nicht passende Phasen/
+ * Topics aus. Sperrlogik: Knoten mit unerfüllten dependsOn werden als
+ * gesperrt dargestellt.
  */
 export function PhaseList({
-  phases,
-  topicsByPhase,
+  topics,
   selectedTopicId,
   searchQuery,
-  onToggleTopic,
+  onToggleItem,
   onSelectTopic,
 }: PhaseListProps) {
-  // Auf-/Zuklapp-Zustand je Phase. Wir merken uns geschlossene IDs,
-  // Initialzustand: die Phase mit dem ersten offenen Thema ist offen.
+  // Auf-/Zuklapp-Zustand je Phase. Wir merken uns geschlossene IDs.
   const [collapsedPhaseIds, setCollapsedPhaseIds] = useState<Set<number>>(new Set())
+
+  const checklist = useProgressStore((s) => s.checklist)
+  const lockedTopics = useProgressStore(selectLockedTopics)
 
   const togglePhase = (phaseId: number) => {
     setCollapsedPhaseIds((prev) => {
@@ -42,38 +49,38 @@ export function PhaseList({
   const query = searchQuery.trim().toLowerCase()
   const isFiltering = query.length > 0
 
-  /* Gefilterte, sichtbare Topics je Phase berechnen (memoisiert). */
-  const visibleTopicsByPhase = useMemo(() => {
+  /* Gefilterte, sichtbare Topics je Phase (memoisiert). Suche über Titel. */
+  const topicsByPhase = useMemo(() => {
     const map = new Map<number, Topic[]>()
-    for (const [phaseId, topics] of topicsByPhase) {
-      if (!isFiltering) {
-        map.set(phaseId, topics)
-        continue
-      }
-      const filtered = topics.filter((t) => t.title.toLowerCase().includes(query))
-      map.set(phaseId, filtered)
+    for (const t of topics) {
+      if (isFiltering && !t.title.toLowerCase().includes(query)) continue
+      const list = map.get(t.phaseId)
+      if (list) list.push(t)
+      else map.set(t.phaseId, [t])
     }
     return map
-  }, [topicsByPhase, isFiltering, query])
+  }, [topics, isFiltering, query])
 
-  /* Beim ersten Rendern alle Phasen zuklappen, die vollstaendig erledigt sind;
-     beim Suchen alles aufklappen. */
+  /* Beim Suchen alles aufklappen. */
   const effectiveCollapsed = isFiltering ? new Set<number>() : collapsedPhaseIds
 
-  const anyVisible = phases.some((p) => (visibleTopicsByPhase.get(p.id)?.length ?? 0) > 0)
+  const anyVisible = ROADMAP_PHASES.some((p) => (topicsByPhase.get(p.id)?.length ?? 0) > 0)
 
   return (
     <div className={styles.root}>
       {!anyVisible && isFiltering && (
-        <div className={styles.empty}>Kein Thema gefunden fuer „{searchQuery}".</div>
+        <div className={styles.empty}>Kein Thema gefunden für „{searchQuery}".</div>
       )}
 
-      {phases.map((phase) => {
-        const allTopics = topicsByPhase.get(phase.id) ?? []
-        const visibleTopics = visibleTopicsByPhase.get(phase.id) ?? []
+      {ROADMAP_PHASES.map((phase) => {
+        const allTopics = topics.filter((t) => t.phaseId === phase.id)
+        const visibleTopics = topicsByPhase.get(phase.id) ?? []
         if (isFiltering && visibleTopics.length === 0) return null
 
-        const doneInPhase = allTopics.filter((t) => t.isDone).length
+        /* Phasen-Fortschritt aus den Checklisten ihrer Knoten. */
+        const topicIds = new Set(allTopics.map((t) => t.id))
+        const progress = topicProgress(checklist.filter((i) => topicIds.has(i.topicId)))
+
         const collapsed = effectiveCollapsed.has(phase.id)
 
         return (
@@ -94,16 +101,16 @@ export function PhaseList({
               <svg className={styles.chevron} aria-hidden="true">
                 <use href={collapsed ? '/icons.svg#icon-chevron-right' : '/icons.svg#icon-chevron-down'} />
               </svg>
-              <span className={styles.phaseTitle}>{phase.title}</span>
+              <span className={styles.phaseTitle}>{`Phase ${phase.id + 1} — ${phase.title}`}</span>
               <span className={styles.phaseMeta}>
-                <span className={styles.weeks}>{phase.estimateWeeks} W</span>
+                <span className={styles.weeks}>{progress.percent}&thinsp;%</span>
                 <span className={styles.count}>
-                  {doneInPhase}/{allTopics.length}
+                  {progress.done}/{progress.total}
                 </span>
               </span>
             </div>
 
-            {/* Topics (verschachtelt, eingerueckt) */}
+            {/* Topics (verschachtelt, eingerückt) */}
             {!collapsed &&
               visibleTopics.map((topic) => (
                 <TopicItem
@@ -111,7 +118,9 @@ export function PhaseList({
                   topic={topic}
                   indent={18}
                   isSelected={topic.id === selectedTopicId}
-                  onToggle={onToggleTopic}
+                  isLocked={lockedTopics.get(topic.id) ?? false}
+                  checklist={checklist.filter((i) => i.topicId === topic.id)}
+                  onToggleItem={onToggleItem}
                   onSelect={onSelectTopic}
                 />
               ))}
@@ -120,4 +129,9 @@ export function PhaseList({
       })}
     </div>
   )
+}
+
+/** Node-Info für Tooltips (Ziel eines Knotens). */
+export function nodeGoal(topicId: number): string | undefined {
+  return NODE_BY_ID.get(topicId)?.goal
 }

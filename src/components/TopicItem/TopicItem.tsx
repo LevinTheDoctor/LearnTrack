@@ -1,55 +1,67 @@
-import type { Topic } from '../../types/domain'
+import type { ChecklistItem, Topic } from '../../types/domain'
+import { topicProgress } from '../../state/progress'
 import styles from './TopicItem.module.css'
 
 interface TopicItemProps {
   topic: Topic
-  /** Einrueckung in px (verschachtelte Zeilen). */
+  /** Einrückung in px (verschachtelte Zeilen). */
   indent: number
-  /** Ob das Thema aktuell in der Detailansicht gewaehlt ist. */
+  /** Ob das Thema aktuell in der Detailansicht gewählt ist. */
   isSelected: boolean
-  /** Checkbox-Klick: abhaken / reaktivieren. */
-  onToggle: (topicId: number, done: boolean) => void
+  /** Gesperrt, solange dependsOn-Knoten offen sind (sichtbar, aber markiert). */
+  isLocked: boolean
+  /** Checklisten-Items dieses Knotens (Fortschritts-Badge). */
+  checklist: ChecklistItem[]
+  /** Checklisten-Item umschalten (nicht gesperrte Knoten). */
+  onToggleItem: (itemId: number, done: boolean) => void
   /** Zeilen-Klick: Thema in der Detailansicht anzeigen. */
   onSelect: (topicId: number) => void
 }
 
 /**
- * Eine abhakbare Thema-Zeile in der linken Liste.
- * Links die Checkbox (schreibt sofort in SQLite), daneben der Titel,
- * bei Mini-Projekten ein gelber Stern + „mini"-Tag, bei vorhandener
- * Notiz ein kleines Dokument-Icon.
+ * Eine Knoten-Zeile in der linken Liste. Zeigt Fortschritt aus den
+ * Checklisten („3/4"), bei Mini-Projekten Stern + „Mini"-Tag, bei
+ * vorhandener Notiz ein Dokument-Icon. Gesperrte Knoten sind erkennbar
+ * abgeblendet mit Schloss-Icon.
  */
-export function TopicItem({ topic, indent, isSelected, onToggle, onSelect }: TopicItemProps) {
+export function TopicItem({
+  topic,
+  indent,
+  isSelected,
+  isLocked,
+  checklist,
+  onToggleItem,
+  onSelect,
+}: TopicItemProps) {
+  const progress = topicProgress(checklist)
+  const notePresent = topic.note.trim() !== ''
+  void onToggleItem // Abhaken erfolgt in der Detailansicht; hier nur Fortschritt
+
   return (
     <div
-      className={`${styles.row} ${isSelected ? styles.selected : ''}`}
+      className={`${styles.row} ${isSelected ? styles.selected : ''} ${isLocked ? styles.locked : ''}`}
       style={{ ['--indent' as string]: `${indent}px` }}
       role="button"
       tabIndex={0}
       onClick={() => onSelect(topic.id)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
+        if (e.key === 'Enter') {
           e.preventDefault()
-          if (e.key === ' ') onToggle(topic.id, !topic.isDone)
-          else onSelect(topic.id)
+          onSelect(topic.id)
         }
       }}
+      title={isLocked ? 'Noch gesperrt — zuerst die vorausgesetzten Themen abschließen' : topic.title}
     >
-      {/* Checkbox: direktes Abhaken */}
-      <button
-        className={`${styles.checkbox} ${topic.isDone ? styles.done : ''}`}
-        onClick={(e) => {
-          e.stopPropagation()
-          onToggle(topic.id, !topic.isDone)
-        }}
-        aria-label={topic.isDone ? 'Thema als offen markieren' : 'Thema als erledigt markieren'}
-        aria-pressed={topic.isDone}
-        title={topic.isDone ? 'Als offen markieren' : 'Als erledigt markieren'}
-      >
-        <svg className={styles.checkboxIcon} aria-hidden="true">
-          <use href={topic.isDone ? '/icons.svg#icon-check-square' : '/icons.svg#icon-square'} />
+      {/* Fortschritt kompakt statt Checkbox: 3/4 */}
+      {isLocked ? (
+        <svg className={styles.lockIcon} aria-label="Gesperrt">
+          <use href="/icons.svg#icon-lock" />
         </svg>
-      </button>
+      ) : (
+        <span className={styles.checkBadge} aria-label={`Fortschritt ${progress.done} von ${progress.total}`}>
+          {progress.done}/{progress.total}
+        </span>
+      )}
 
       {/* Titel */}
       <span className={`${styles.title} ${topic.isDone ? styles.done : ''}`}>{topic.title}</span>
@@ -65,7 +77,7 @@ export function TopicItem({ topic, indent, isSelected, onToggle, onSelect }: Top
       )}
 
       {/* Notiz-Indikator */}
-      {topic.note.trim() !== '' && (
+      {notePresent && (
         <svg className={styles.noteIcon} aria-label="Notiz vorhanden">
           <use href="/icons.svg#icon-note" />
         </svg>

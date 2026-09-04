@@ -37,6 +37,35 @@
   color: var(--accent-gray);
 }
 
+/* Kompakter Fortschritts-Badge „3/4" anstelle der Checkbox. */
+.checkBadge {
+  font-size: var(--font-size-tiny);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--bg-hover);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  min-width: 26px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+/* Gesperrte Knoten: abgeblendet, erkennbar aber sichtbar. */
+.row.locked {
+  color: var(--text-disabled);
+}
+
+.row.locked:hover {
+  background: transparent;
+}
+
+.lockIcon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--text-disabled);
+}
+
 .checkboxIcon {
   width: 15px;
   height: 15px;

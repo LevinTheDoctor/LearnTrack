@@ -77,3 +77,88 @@
   --transition-fast: 80ms ease;
   --transition-normal: 150ms ease;
 }
+
+/* --------------------------------------------------------------------------
+   Light-Theme (manuelles Override via data-theme="light"; „System" ohne
+   Attribut folgt der Media-Query unten). Selbe Token-Namen, helle Werte —
+   angelehnt an IntelliJ New UI Light.
+   -------------------------------------------------------------------------- */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg-app: #ffffff;
+  --bg-panel: #f7f8fa;
+  --bg-toolbar: #f7f8fa;
+  --bg-input: #ffffff;
+  --bg-card: #f7f8fa;
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --bg-pressed: rgba(0, 0, 0, 0.09);
+  --bg-selected: #dfe6f2;
+  --bg-selected-active: #3574f0;
+
+  --text-default: #1d1d1f;
+  --text-bright: #000000;
+  --text-muted: #6c707e;
+  --text-disabled: #9da0a8;
+  --text-on-accent: #ffffff;
+
+  --border-default: #dfe1e5;
+  --border-light: #d3d5dc;
+  --border-focused: #3574f0;
+
+  --accent-blue: #3574f0;
+  --accent-blue-hover: #4682fa;
+  --accent-green: #528f3e;
+  --accent-yellow: #946a1d;
+  --accent-red: #c94f45;
+  --accent-purple: #8766a8;
+  --accent-gray: #6f737a;
+}
+
+/* System-Follow: wenn kein data-theme gesetzt ist und das System hell
+   verlangt, gelten dieselben hellen Werte wie im manuellen Override. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+
+    --bg-app: #ffffff;
+    --bg-panel: #f7f8fa;
+    --bg-toolbar: #f7f8fa;
+    --bg-input: #ffffff;
+    --bg-card: #f7f8fa;
+    --bg-hover: rgba(0, 0, 0, 0.05);
+    --bg-pressed: rgba(0, 0, 0, 0.09);
+    --bg-selected: #dfe6f2;
+    --bg-selected-active: #3574f0;
+
+    --text-default: #1d1d1f;
+    --text-bright: #000000;
+    --text-muted: #6c707e;
+    --text-disabled: #9da0a8;
+    --text-on-accent: #ffffff;
+
+    --border-default: #dfe1e5;
+    --border-light: #d3d5dc;
+    --border-focused: #3574f0;
+
+    --accent-blue: #3574f0;
+    --accent-blue-hover: #4682fa;
+    --accent-green: #528f3e;
+    --accent-yellow: #946a1d;
+    --accent-red: #c94f45;
+    --accent-purple: #8766a8;
+    --accent-gray: #6f737a;
+  }
+}
+
+/* Bewegung nur auf Wunsch: reduced-motion deaktiviert alle Übergänge. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}

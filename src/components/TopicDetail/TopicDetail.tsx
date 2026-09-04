@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
-import type { Phase, StudySession, Topic } from '../../types/domain'
+import type { ChecklistItem, Phase, StudySession, Topic } from '../../types/domain'
+import { NODE_BY_ID } from '../../data/roadmap'
+import { topicProgress } from '../../state/progress'
 import { ProgressBar } from '../ProgressBar/ProgressBar'
 import { NoteEditor } from '../NoteEditor/NoteEditor'
 import { StudyTimer } from '../StudyTimer/StudyTimer'
@@ -10,43 +12,49 @@ interface TopicDetailProps {
   topic: Topic | null
   phase: Phase | null
   phaseTopics: Topic[]
+  checklist: ChecklistItem[]
   sessions: StudySession[]
-  /** Markdown-Lektion zu diesem Topic (aus src/content), null = keine hinterlegt. */
+  /** Markdown-Lektion zu diesem Knoten (aus src/content), null = keine hinterlegt. */
   lesson: string | null
-  onToggleTopic: (topicId: number, done: boolean) => void
+  onToggleItem: (itemId: number, done: boolean) => void
   onSaveNote: (topicId: number, note: string) => Promise<void>
   onBookSession: (topicId: number | null, minutes: number) => Promise<void>
   onDeleteSession: (sessionId: number) => Promise<void>
 }
 
 /**
- * Rechte Detailspalte: Breadcrumb, Titel, Phasen-Ziel und Fortschritt,
- * dann die eigentliche Markdown-Lektion, darunter die Arbeits-Karten
- * Zeiterfassung (StudyTimer) und Notiz (NoteEditor). Ohne Auswahl zeigt
- * ein Empty-State an.
+ * Rechte Detailspalte: Breadcrumb, Titel, Ziel, Checkliste (einzeln
+ * abhakbar — die Fortschrittsquelle), Übung, Quellen, geschätzte Dauer,
+ * dann die Markdown-Lektion, darunter die Arbeits-Karten Zeiterfassung
+ * und Notiz. Ohne Auswahl zeigt ein Empty-State an.
  */
 export function TopicDetail({
   topic,
   phase,
   phaseTopics,
+  checklist,
   sessions,
   lesson,
-  onToggleTopic,
+  onToggleItem,
   onSaveNote,
   onBookSession,
   onDeleteSession,
 }: TopicDetailProps) {
   const phaseStats = useMemo(() => {
     if (phaseTopics.length === 0) return { done: 0, total: 0, percent: 0 }
-    const done = phaseTopics.filter((t) => t.isDone).length
-    return {
-      done,
-      total: phaseTopics.length,
-      percent: Math.round((done / phaseTopics.length) * 100),
-    }
-  }, [phaseTopics])
+    const topicIds = new Set(phaseTopics.map((t) => t.id))
+    const items = checklist.filter((i) => topicIds.has(i.topicId))
+    return topicProgress(items)
+  }, [phaseTopics, checklist])
 
-  if (!topic || !phase) {
+  const node = topic !== null ? NODE_BY_ID.get(topic.id) : undefined
+  const topicItems = useMemo(
+    () => (topic !== null ? checklist.filter((i) => i.topicId === topic.id) : []),
+    [topic, checklist],
+  )
+  const progress = topicProgress(topicItems)
+
+  if (!topic || !phase || !node) {
     return (
       <div className={styles.root}>
         <div className={styles.emptyState}>
@@ -54,9 +62,9 @@ export function TopicDetail({
             <use href="/icons.svg#icon-database" />
           </svg>
           <div>
-            Waehle links ein Thema aus, um Zeiterfassung und Notizen
+            Wähle links ein Thema aus, um Checkliste, Zeiterfassung und Notizen
             <br />
-            zu oeffnen — oder hake es direkt in der Liste ab.
+            zu öffnen — oder hake es direkt in der Liste ab.
           </div>
         </div>
       </div>
@@ -67,26 +75,80 @@ export function TopicDetail({
     <div className={styles.root}>
       {/* Breadcrumb + Titel */}
       <div className={styles.breadcrumb}>
-        {phase.title} <span aria-hidden="true">›</span> Thema {topic.id}
+        {`Phase ${phase.id + 1} — ${phase.title}`} <span aria-hidden="true">›</span>{' '}
+        {node.difficulty === 'grundlagen' ? 'Grundlagen' : node.difficulty === 'aufbau' ? 'Aufbau' : 'Vertiefung'}
       </div>
       <h1 className={`${styles.title} ${topic.isDone ? styles.done : ''}`}>{topic.title}</h1>
 
-      {/* Phasen-Karte: Ziel + Fortschritt */}
+      {/* Phasen-Karte: Ziel + Fortschritt + Dauer */}
       <div className={styles.phaseCard}>
-        <div className={styles.phaseGoal}>{phase.goal}</div>
+        <div className={styles.phaseGoal}>{node.goal}</div>
         <div className={styles.phaseMetaRow}>
           <div className={styles.phaseProgress}>
             <ProgressBar percent={phaseStats.percent} label={`${phaseStats.done} / ${phaseStats.total}`} />
           </div>
           <span aria-hidden="true">·</span>
+          <span>Phase-Fortschritt</span>
+          <span aria-hidden="true">·</span>
+          <span title="Geschätzte Dauer dieses Knotens">
+            ca. {node.estimatedHours} h
+          </span>
+          <span aria-hidden="true">·</span>
           <span>
-            {doneLabel(topic.isDone)}{' '}
-            {topic.doneAt ? `am ${formatDoneDate(topic.doneAt)}` : ''}
+            {topic.isDone ? `Erledigt${topic.doneAt ? ` am ${formatDoneDate(topic.doneAt)}` : ''}` : 'Offen'}
           </span>
         </div>
       </div>
 
-      {/* Lektion (Markdown) — direkt unter der Phasen-Karte */}
+      {/* Checkliste — die Fortschrittsquelle, einzeln abhakbar */}
+      <div className={styles.card}>
+        <div className={styles.cardTitle}>
+          Checkliste
+          <span className={styles.checklistCount}>
+            {progress.done}/{progress.total}
+          </span>
+        </div>
+        <ul className={styles.checklist}>
+          {topicItems.map((item) => (
+            <li key={item.id} className={styles.checklistItem}>
+              <label className={styles.checklistLabel}>
+                <input
+                  type="checkbox"
+                  className={styles.checklistCheckbox}
+                  checked={item.isDone}
+                  onChange={(e) => onToggleItem(item.id, e.target.checked)}
+                  aria-label={item.text}
+                />
+                <span className={`${styles.checklistText} ${item.isDone ? styles.checklistDone : ''}`}>
+                  {item.text}
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Aufgabe + Quellen */}
+      <div className={styles.cards}>
+        <div className={styles.card}>
+          <div className={styles.cardTitle}>Aufgabe</div>
+          <p className={styles.exercise}>{node.exercise}</p>
+        </div>
+        <div className={styles.card}>
+          <div className={styles.cardTitle}>Quellen</div>
+          <ul className={styles.resources}>
+            {node.resources.map((url) => (
+              <li key={url}>
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  {prettyUrl(url)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      {/* Lektion (Markdown) */}
       {lesson !== null && (
         <div className={styles.lessonCard}>
           <Markdown source={lesson} />
@@ -113,22 +175,13 @@ export function TopicDetail({
           />
         </div>
       </div>
-
-      {/* Unterster Rand: Status-Toggle als Text-Button */}
-      <div className={styles.statusToggleWrapper}>
-        <button
-          className={`${styles.statusToggle} ${topic.isDone ? styles.done : styles.open}`}
-          onClick={() => onToggleTopic(topic.id, !topic.isDone)}
-        >
-          {topic.isDone ? 'Als offen markieren' : 'Als erledigt markieren'}
-        </button>
-      </div>
     </div>
   )
 }
 
-function doneLabel(done: boolean): string {
-  return done ? 'Erledigt' : 'Offen'
+/** URL kompakt anzeigen (Protokoll entfernen). */
+function prettyUrl(url: string): string {
+  return url.replace(/^https:\/\//, '').replace(/\/$/, '')
 }
 
 function formatDoneDate(iso: string): string {

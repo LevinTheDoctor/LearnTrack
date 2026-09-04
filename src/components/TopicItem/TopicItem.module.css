@@ -1,0 +1,90 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 var(--space-2) 0 calc(var(--space-3) + var(--indent, 0px));
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text-default);
+  transition: background var(--transition-fast);
+  cursor: pointer;
+  position: relative;
+}
+
+.row:hover {
+  background: var(--bg-hover);
+}
+
+.row.selected {
+  background: var(--bg-selected);
+  color: var(--text-bright);
+}
+
+.row:focus-visible {
+  background: var(--bg-selected-active);
+  color: var(--text-on-accent);
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--accent-gray);
+}
+
+.checkboxIcon {
+  width: 15px;
+  height: 15px;
+}
+
+.checkbox.done {
+  color: var(--accent-green);
+}
+
+.title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-ui);
+  line-height: var(--row-height);
+}
+
+.row.selected .title {
+  color: var(--text-bright);
+}
+
+.title.done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.star {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--accent-yellow);
+}
+
+.miniTag {
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--accent-yellow);
+  background: rgba(201, 164, 69, 0.12);
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.noteIcon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}

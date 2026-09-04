@@ -1,0 +1,38 @@
+.shell {
+  display: grid;
+  grid-template-rows: var(--header-height) 31px 1fr var(--statusbar-height);
+  height: 100vh;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 0; /* wichtig: innere Scrollbereiche funktionieren zuverlaessig */
+}
+
+.main.fullWidth {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-default);
+  min-height: 0;
+}
+
+.content {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .main {
+    grid-template-columns: var(--sidebar-min-width) minmax(0, 1fr);
+  }
+  .main.fullWidth {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

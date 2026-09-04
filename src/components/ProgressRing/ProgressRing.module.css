@@ -1,0 +1,15 @@
+.root {
+  /* Die Groesse steuern wir ueber die width/height-Attribute des SVG. */
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.track {
+  stroke: var(--bg-pressed);
+}
+
+.fill {
+  stroke: var(--accent-blue);
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--transition-normal);
+}

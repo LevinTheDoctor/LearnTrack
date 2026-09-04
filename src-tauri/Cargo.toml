@@ -1,0 +1,28 @@
+[package]
+name = "learntrack"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.77"
+description = "LearnTrack Desktop (Tauri-Host fuer das React-Frontend)"
+license = "Apache-2.0"
+
+[lib]
+# Der Name wird im Frontend-Bundle als `learntrack_lib` referenziert.
+name = "learntrack_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-fs = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-window-state = "2"
+
+[profile.release]
+# Möglichst kleines Release-Binary.
+strip = true
+lto = true
+opt-level = "s"

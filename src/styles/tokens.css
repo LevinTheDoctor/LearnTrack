@@ -1,0 +1,79 @@
+/* ==========================================================================
+   LearnTrack — Design Tokens (JetBrains / IntelliJ IDEA New UI, Darcula)
+   Alle Farben, Maße und Typografie werden ausschließlich über diese
+   Custom Properties gesteuert. Keine hartkodierten Werte in Komponenten.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* --- Flächen / Ebenen (von hinten nach vorn) --- */
+  --bg-app: #1e1f22;             /* Editor-Hintergrund, rechte Detailspalte */
+  --bg-panel: #2b2d30;           /* Tool Windows, linke Liste */
+  --bg-toolbar: #242528;         /* Header, Statusbar */
+  --bg-input: #2b2d30;           /* Eingabefelder */
+  --bg-card: #2b2d30;            /* Karten im Detailbereich */
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-pressed: rgba(255, 255, 255, 0.1);
+  --bg-selected: #2e436e;        /* Selektion, Panel nicht fokussiert */
+  --bg-selected-active: #3574f0; /* Selektion, Panel fokussiert */
+
+  /* --- Text --- */
+  --text-default: #bcbec4;
+  --text-bright: #dfe1e5;
+  --text-muted: #868a91;
+  --text-disabled: #5a5d63;
+  --text-on-accent: #ffffff;
+
+  /* --- Linien --- */
+  --border-default: #393b40;
+  --border-light: #43454a;
+  --border-focused: #3574f0;
+
+  /* --- Akzente (bewusst sparsam eingesetzt) --- */
+  --accent-blue: #3574f0;   /* primäre Aktion, Fortschrittsbalken */
+  --accent-blue-hover: #4682fa;
+  --accent-green: #59a869;  /* erledigt, OPFS-Status */
+  --accent-yellow: #c9a445; /* In-Memory-Warnung, Mini-Projekt */
+  --accent-red: #c94f45;    /* Fehler, Löschen */
+  --accent-purple: #8766a8; /* Streak */
+  --accent-gray: #6f737a;   /* offen / neutral */
+
+  /* --- Typografie --- */
+  --font-ui: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-size-ui: 13px;
+  --font-size-small: 12px;
+  --font-size-tiny: 11px;
+  --font-size-h1: 18px;
+  --font-size-h2: 15px;
+  --font-size-h3: 13px;
+  --font-size-code: 12px;
+  --font-size-timer: 28px;
+  --line-height-ui: 1.5;
+  --line-height-prose: 1.65;
+  --content-max-width: 74ch;
+
+  /* --- Maße --- */
+  --tree-indent: 16px;
+  --row-height: 26px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --statusbar-height: 26px;
+  --header-height: 42px;
+  --sidebar-width: 300px;
+  --sidebar-min-width: 220px;
+
+  /* --- Abstände (4er-Raster) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* --- Übergänge --- */
+  --transition-fast: 80ms ease;
+  --transition-normal: 150ms ease;
+}

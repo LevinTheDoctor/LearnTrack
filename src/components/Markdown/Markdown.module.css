@@ -1,0 +1,204 @@
+.root {
+  max-width: var(--content-max-width);
+  line-height: var(--line-height-prose);
+  font-size: var(--font-size-ui);
+  color: var(--text-default);
+}
+
+/* ---------- Ueberschriften ---------- */
+.h1,
+.h2,
+.h3,
+.h4 {
+  color: var(--text-bright);
+  line-height: 1.3;
+  font-weight: 700;
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-2);
+}
+
+.h1 {
+  font-size: var(--font-size-h1);
+}
+.h2 {
+  font-size: var(--font-size-h2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--border-default);
+}
+.h3 {
+  font-size: var(--font-size-h3);
+}
+.h4 {
+  font-size: var(--font-size-ui);
+}
+
+.root > .h1:first-child,
+.root > .h2:first-child {
+  margin-top: 0;
+}
+
+/* ---------- Absaetze / Listen ---------- */
+.p {
+  margin-bottom: var(--space-3);
+}
+
+.ul,
+.ol {
+  margin: 0 0 var(--space-3) var(--space-5);
+  padding: 0;
+}
+
+.li {
+  margin-bottom: var(--space-1);
+}
+
+.li::marker {
+  color: var(--text-muted);
+}
+
+.taskItem {
+  list-style: none;
+  margin-left: calc(-1 * var(--space-4));
+}
+
+.taskBox {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-right: var(--space-2);
+  border: 1.5px solid var(--border-light);
+  border-radius: 3px;
+  vertical-align: -2px;
+}
+
+.taskBox.checked {
+  background: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+/* ---------- Inline ---------- */
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  background: var(--bg-toolbar);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  padding: 1px 5px;
+  color: var(--text-bright);
+}
+
+.strong {
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.link {
+  color: var(--accent-blue);
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- Code-Bloecke ---------- */
+.codeBlock {
+  position: relative;
+  margin-bottom: var(--space-3);
+  background: var(--bg-toolbar);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px var(--space-3);
+  border-bottom: 1px solid var(--border-default);
+  font-size: var(--font-size-tiny);
+  color: var(--text-muted);
+}
+
+.copyButton {
+  font: inherit;
+  color: var(--text-muted);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
+.copyButton:hover {
+  background: var(--bg-hover);
+  color: var(--text-bright);
+}
+
+.pre {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-code);
+  line-height: 1.55;
+  color: var(--text-bright);
+}
+
+.pre code {
+  font-family: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+/* ---------- Callouts (Blockquotes) ---------- */
+.quote {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--accent-blue);
+  background: var(--bg-hover);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.quote.bestPractice {
+  border-left-color: var(--accent-yellow);
+  background: rgba(201, 164, 69, 0.08);
+}
+
+.quote p {
+  margin-bottom: var(--space-1);
+}
+
+.quote p:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- Tabellen ---------- */
+.tableWrapper {
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+  width: 100%;
+}
+
+.th,
+.td {
+  border: 1px solid var(--border-default);
+  padding: 5px var(--space-2);
+  text-align: left;
+  vertical-align: top;
+}
+
+.th {
+  background: var(--bg-toolbar);
+  color: var(--text-bright);
+  font-weight: 600;
+}
+
+.hr {
+  border: none;
+  border-top: 1px solid var(--border-default);
+  margin: var(--space-5) 0;
+}

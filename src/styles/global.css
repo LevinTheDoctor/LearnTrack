@@ -1,0 +1,97 @@
+/* ==========================================================================
+   LearnTrack — globale Basis-Styles
+   Schlanker Reset, dunkle Scrollbars im JetBrains-Stil, sichtbarer
+   Fokus-Ring (Tastatur-Zugänglichkeit). Keine Schatten-Orgien.
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--bg-app);
+  color: var(--text-default);
+  font-family: var(--font-ui);
+  font-size: var(--font-size-ui);
+  line-height: var(--line-height-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden; /* Scrollen erfolgt innerhalb der Panels */
+}
+
+/* Eingabeelemente erben Schrift und Farbe */
+input,
+textarea,
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+a {
+  color: var(--accent-blue);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* Sichtbarer Fokus-Ring im New-UI-Stil (nur bei Tastaturbedienung) */
+:focus-visible {
+  outline: 2px solid var(--border-focused);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+/* Auswahl-Markierung */
+::selection {
+  background: var(--bg-selected);
+  color: var(--text-bright);
+}
+
+/* --------------------------------------------------------------------------
+   Scrollbars: schmal, dunkel, unaufdringlich (JetBrains-Stil)
+   -------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}

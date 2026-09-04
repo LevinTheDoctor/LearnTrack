@@ -1,0 +1,74 @@
+.root {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--space-2);
+}
+
+.phaseBlock {
+  margin-bottom: 2px;
+}
+
+.phaseRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: left;
+  color: var(--text-bright);
+  transition: background var(--transition-fast);
+  cursor: pointer;
+  user-select: none;
+}
+
+.phaseRow:hover {
+  background: var(--bg-hover);
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.phaseTitle {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-ui);
+  font-weight: 600;
+}
+
+.phaseMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  font-size: var(--font-size-tiny);
+  color: var(--text-muted);
+}
+
+.weeks {
+  font-family: var(--font-mono);
+}
+
+.count {
+  font-family: var(--font-mono);
+}
+
+.topics {
+  /* Einrueckung relativ zur Phase: Phase 0 -> Topic einruecken. */
+}
+
+.empty {
+  padding: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+  text-align: center;
+}

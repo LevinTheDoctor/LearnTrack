@@ -1,0 +1,160 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.label {
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.timerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.time {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-timer);
+  font-weight: 600;
+  color: var(--text-bright);
+  letter-spacing: 1px;
+}
+
+.time.running {
+  color: var(--accent-green);
+}
+
+.controls {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-ui);
+  font-weight: 500;
+  border: 1px solid var(--border-default);
+  background: var(--bg-input);
+  color: var(--text-default);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.button:hover {
+  background: var(--bg-hover);
+}
+
+.button.primary {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--text-on-accent);
+}
+
+.button.primary:hover {
+  background: var(--accent-blue-hover);
+}
+
+.button.danger {
+  color: var(--accent-red);
+}
+
+.button.danger:hover {
+  background: rgba(201, 79, 69, 0.12);
+}
+
+.button:active {
+  transform: translateY(0.5px);
+}
+
+.buttonIcon {
+  width: 13px;
+  height: 13px;
+}
+
+.manualRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.manualInput {
+  width: 90px;
+  padding: 6px var(--space-2);
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-default);
+  font-size: var(--font-size-ui);
+  outline: none;
+}
+
+.manualInput:focus {
+  border-color: var(--border-focused);
+}
+
+.sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.sessionsHeader {
+  font-size: var(--font-size-tiny);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: var(--space-1);
+}
+
+.sessionRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-small);
+}
+
+.sessionRow:hover {
+  background: var(--bg-hover);
+}
+
+.sessionDate {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.sessionMinutes {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  color: var(--text-bright);
+}
+
+.deleteButton {
+  padding: 2px;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.sessionRow:hover .deleteButton {
+  opacity: 1;
+}
+
+.deleteButton:hover {
+  color: var(--accent-red);
+}
+
+.deleteIcon {
+  width: 12px;
+  height: 12px;
+}

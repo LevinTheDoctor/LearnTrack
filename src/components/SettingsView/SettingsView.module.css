@@ -1,0 +1,138 @@
+.root {
+  overflow-y: auto;
+  padding: var(--space-6);
+  background: var(--bg-app);
+}
+
+.pageTitle {
+  font-size: var(--font-size-h1);
+  font-weight: 700;
+  color: var(--text-bright);
+  margin-bottom: var(--space-4);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--space-4);
+  max-width: 960px;
+}
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+}
+
+.cardTitle {
+  font-size: var(--font-size-h2);
+  font-weight: 600;
+  color: var(--text-bright);
+  margin-bottom: var(--space-3);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  font-size: var(--font-size-ui);
+}
+
+.rowLabel {
+  color: var(--text-muted);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 500;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dot.green {
+  background: var(--accent-green);
+}
+
+.dot.yellow {
+  background: var(--accent-yellow);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-input);
+  color: var(--text-default);
+  font-size: var(--font-size-ui);
+  transition: background var(--transition-fast);
+}
+
+.button:hover {
+  background: var(--bg-hover);
+}
+
+.button.primary {
+  background: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--text-on-accent);
+}
+
+.button.primary:hover {
+  background: var(--accent-blue-hover);
+}
+
+.button.danger {
+  color: var(--accent-red);
+}
+
+.button.danger:hover {
+  background: rgba(201, 79, 69, 0.12);
+  border-color: var(--accent-red);
+}
+
+.buttonIcon {
+  width: 13px;
+  height: 13px;
+}
+
+.hint {
+  font-size: var(--font-size-small);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.muted {
+  color: var(--text-muted);
+  font-size: var(--font-size-small);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-small);
+  color: var(--text-bright);
+}
+
+.confirmBox {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--accent-red);
+  border-radius: var(--radius-md);
+  background: rgba(201, 79, 69, 0.08);
+}
+
+.confirmActions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- LearnTrack App-Icon: macOS-Konvention — gerundetes Quadrat wird selbst
+       gezeichnet (das System rundet nicht). Motiv: drei Fortschritts-Balken
+       (erledigt grün, aktiv blau, offen grau) mit Haken. Keine feinen Linien,
+       keine Verläufe, bei 16 px lesbar. -->
+  <rect width="1024" height="1024" rx="185" fill="#1e1f22"/>
+  <!-- Fortschritts-Liste: erster „erledigt" (grün), zweiter aktiv (blau), dritter offen (grau) -->
+  <rect x="224" y="256" width="480" height="112" rx="56" fill="#59a869"/>
+  <rect x="224" y="456" width="608" height="112" rx="56" fill="#3574f0"/>
+  <rect x="224" y="656" width="288" height="112" rx="56" fill="#6f737a"/>
+  <!-- Haken im ersten Balken -->
+  <path d="M272 312l48 48 80-80" fill="none" stroke="#1e1f22" stroke-width="35" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
